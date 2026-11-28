@@ -1449,6 +1449,7 @@
     "health_check_error_provider_missing": "提供商配置已不存在"
   },
   "accounts": {
+    "tos_appeal": "提交申诉",
     "title": "凭证管理",
     "subtitle": "统一管理登录凭证、可用状态、剩余额度和巡检结果。",
     "tabs_label": "凭证管理视图",

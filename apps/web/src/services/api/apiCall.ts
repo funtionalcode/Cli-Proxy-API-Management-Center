@@ -3,6 +3,7 @@
  */
 
 import type { AxiosRequestConfig } from 'axios';
+import { getAntigravityAppealError } from '@/utils/quota/antigravityAppeal';
 import { apiClient } from './client';
 
 export interface ApiCallRequest {
@@ -53,6 +54,8 @@ export const getApiCallErrorMessage = (result: ApiCallResult): string => {
 
   const status = result.statusCode;
   const body = result.body;
+  const appeal = getAntigravityAppealError(status, body);
+  if (appeal) return appeal.message;
   const bodyText = result.bodyText;
   let message = '';
 

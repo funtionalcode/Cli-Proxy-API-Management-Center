@@ -9326,6 +9326,26 @@ describe('AccountsPage replacement flows', () => {
     expect(readText(card)).not.toContain('accounts.quota_details_only');
   });
 
+  it.each(['credential', 'quota'])('shows the complete Antigravity appeal URL from %s in diagnostics', async (source) => {
+    const url = 'https://forms.gle/appeal?case=a%2Bb#details';
+    const file = {
+      name: 'ag-appeal.json', type: 'antigravity', provider: 'antigravity', authIndex: 'ag-appeal',
+      ...(source === 'credential' ? { tos_appeal_url: url } : {}),
+    } as AuthFileItem;
+    mocks.files = [file];
+    if (source === 'quota') {
+      mocks.quotaState.antigravityQuota = buildCredentialScopedQuotaRecord(file, {
+        status: 'error', groups: [], errorStatus: 403, appealUrl: url,
+      });
+    }
+    mocks.location = {
+      pathname: '/accounts',
+      search: `?account=${encodeURIComponent(getAuthFileSelectionKey(file))}&tab=diagnostics`,
+    };
+    const renderer = await renderAccountsPage();
+    expect(renderer.root.findByType(AccountDiagnosticsTab).findByProps({ href: url }).type).toBe('a');
+  });
+
   it('renders Antigravity Pro model groups in the quota matrix and keeps them in quota details', async () => {
     mocks.location = { pathname: '/accounts', search: '?layout=grid' };
     mocks.files = [

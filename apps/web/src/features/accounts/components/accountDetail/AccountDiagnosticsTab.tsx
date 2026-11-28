@@ -28,6 +28,7 @@ import {
 } from '@/features/accounts/model/accountsPagePresentation';
 import { formatCompactNumber } from '@/utils/usage';
 import { CopyableText } from '../CopyableText';
+import { normalizeAppealUrl } from '@/utils/quota/antigravityAppeal';
 import { AccountDetailFieldList } from './AccountDetailFieldList';
 import styles from '@/features/accounts/AccountsPage.module.scss';
 
@@ -73,6 +74,9 @@ export function AccountDiagnosticsTab({
   const { t, i18n } = useTranslation();
   const conclusion = detailView.strategy.conclusion;
   const activity = detailView.strategy.activity;
+  const appealUrl = row.provider === 'antigravity'
+    ? normalizeAppealUrl(row.quota.appealUrl) ?? normalizeAppealUrl(row.raw.tos_appeal_url)
+    : undefined;
   const monitoringParams = new URLSearchParams({ auth_file: row.fileName });
   if (row.authIndex) monitoringParams.set('auth_index', row.authIndex);
 
@@ -123,6 +127,11 @@ export function AccountDiagnosticsTab({
           <div className={styles.diagnosticConclusionCopy}>
             <strong>{t(conclusion.actionLabelKey)}</strong>
             <p>{t(conclusion.reasonKey)}</p>
+            {appealUrl && (
+              <a href={appealUrl} target="_blank" rel="noopener noreferrer">
+                {t('accounts.tos_appeal')} · {appealUrl}
+              </a>
+            )}
           </div>
         </div>
         <div className={styles.diagnosticConclusionMeta}>

@@ -12,7 +12,7 @@ vi.mock('./client', () => ({
   },
 }));
 
-import { apiCallApi, getApiCallErrorDetails, type ApiCallResult } from './apiCall';
+import { apiCallApi, getApiCallErrorDetails, getApiCallErrorMessage, type ApiCallResult } from './apiCall';
 
 beforeEach(() => {
   mocks.post.mockReset();
@@ -69,6 +69,19 @@ const buildResult = (overrides: Partial<ApiCallResult> = {}): ApiCallResult => (
 });
 
 describe('getApiCallErrorDetails', () => {
+  it.each([
+    ['TOS_VIOLATION', 'https://forms.gle/case?ref=a%2Bb#appeal', true],
+    ['TOS_VIOLATION', 'javascript:alert(1)', false],
+    ['TOS_VIOLATION', 'https://user:pass@example.test/form', false],
+    ['OTHER_REASON', 'https://forms.gle/other', false],
+  ] as const)('only includes a usable TOS appeal URL (%s, %s)', (reason, url, included) => {
+    const body = { error: { message: 'Please submit an appeal.', details: [{
+      '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason, metadata: { appeal_url: url },
+    }] } };
+    expect(getApiCallErrorMessage(buildResult({ statusCode: 403, body }))).toBe(
+      '403 Please submit an appeal.' + (included ? '\n' + url : '')
+    );
+  });
   it('keeps the complete structured response body', () => {
     const result = buildResult({
       bodyText: '{"error":{"code":16,"message":"Forbidden"}}',

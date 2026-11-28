@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { AuthFilesApiRequestScope } from '@/services/api';
 import type { AuthFileItem } from '@/types';
 import { isDisabledAuthFile } from '@/utils/quota/validators';
+import { AntigravityAppealError } from '@/utils/quota/antigravityAppeal';
 import {
   buildQuotaFailureState,
   getScopedQuotaState,
@@ -138,6 +139,7 @@ export const refreshQuotaWithConfig = async <TState, TData>({
           file,
           previousState
         );
+        if (error instanceof AntigravityAppealError) state = { ...state, appealUrl: error.appealUrl };
         return {
           ...previous,
           [storeKey]: state,

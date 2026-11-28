@@ -400,6 +400,7 @@ export interface AntigravityQuotaBucket {
 }
 
 export interface AntigravityQuotaState extends CredentialScopedQuotaState {
+  appealUrl?: string;
   status: 'idle' | 'loading' | 'success' | 'error';
   groups: AntigravityQuotaGroup[];
   quotaInventoryObserved?: boolean;

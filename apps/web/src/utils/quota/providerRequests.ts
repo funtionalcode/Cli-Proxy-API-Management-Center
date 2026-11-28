@@ -30,6 +30,7 @@ import { apiCallApi, getApiCallErrorMessage } from '@/services/api/apiCall';
 import { createScopedApiRequestConfig, type ApiClientRequestScope } from '@/services/api/client';
 import { isRecord } from '@/utils/helpers';
 import { sha256Hex } from '@/utils/apiKeyHash';
+import { AntigravityAppealError, getAntigravityAppealError } from './antigravityAppeal';
 import {
   antigravitySubscriptionApi,
   type AntigravitySubscriptionSummary,
@@ -147,6 +148,7 @@ export type ClaudeQuotaData = {
 };
 
 export type AntigravityQuotaData = {
+  appealUrl?: string;
   groups: AntigravityQuotaGroup[];
   quotaInventoryObserved: boolean;
   subscription?: AntigravityQuotaSubscription | null;
@@ -168,6 +170,7 @@ const hasExplicitEmptyAntigravityInventory = (payload: AntigravityQuotaSummaryPa
 };
 
 type AntigravityQuotaSubscriptionResult = {
+  appeal?: AntigravityAppealError;
   subscription: AntigravityQuotaSubscription | null;
   rateLimited: boolean;
 };
@@ -205,6 +208,7 @@ const fetchAntigravityQuotaSubscription = (
       rateLimited: false,
     }))
     .catch((err: unknown): AntigravityQuotaSubscriptionResult => ({
+      ...(err instanceof AntigravityAppealError ? { appeal: err } : {}),
       subscription: null,
       rateLimited: getStatusFromError(err) === 429,
     }))
@@ -305,6 +309,7 @@ export const fetchAntigravityQuota = async (
   let lastStatus: number | undefined;
   let priorityStatus: number | undefined;
   let hadSuccess = false;
+  let quotaAppeal: AntigravityAppealError | undefined;
   let quotaInventoryObserved = false;
 
   for (const url of [...ANTIGRAVITY_QUOTA_SUMMARY_URLS, ...ANTIGRAVITY_AVAILABLE_MODELS_URLS]) {
@@ -321,7 +326,8 @@ export const fetchAntigravityQuota = async (
       );
 
       if (result.statusCode < 200 || result.statusCode >= 300) {
-        lastError = getApiCallErrorMessage(result);
+        quotaAppeal ??= getAntigravityAppealError(result.statusCode, result.body);
+        lastError = quotaAppeal?.message ?? getApiCallErrorMessage(result);
         lastStatus = result.statusCode;
         if (result.statusCode === 429) {
           throw createStatusError(lastError, 429);
@@ -351,6 +357,7 @@ export const fetchAntigravityQuota = async (
       const subscriptionResult = await subscriptionPromise;
       return {
         groups,
+        appealUrl: (quotaAppeal ?? subscriptionResult.appeal)?.appealUrl,
         quotaInventoryObserved: true,
         subscription: subscriptionResult.subscription,
         serverTimeOffsetMs: resolveResponseServerTimeOffsetMs(result.header),
@@ -359,7 +366,7 @@ export const fetchAntigravityQuota = async (
     } catch (err: unknown) {
       const status = getStatusFromError(err);
       if (status === 429) {
-        throw err;
+        throw quotaAppeal ?? (await subscriptionPromise).appeal ?? err;
       }
       lastError = err instanceof Error ? err.message : t('common.unknown_error');
       if (status) {
@@ -371,10 +378,12 @@ export const fetchAntigravityQuota = async (
     }
   }
 
+  const subscriptionResult = await subscriptionPromise;
+  const appeal = quotaAppeal ?? subscriptionResult.appeal;
   if (hadSuccess) {
-    const subscriptionResult = await subscriptionPromise;
     return {
       groups: [],
+      appealUrl: appeal?.appealUrl,
       quotaInventoryObserved,
       subscription: subscriptionResult.subscription,
       serverTimeOffsetMs: null,
@@ -382,6 +391,7 @@ export const fetchAntigravityQuota = async (
     };
   }
 
+  if (appeal) throw appeal;
   throw createStatusError(lastError || t('common.unknown_error'), priorityStatus ?? lastStatus);
 };
 

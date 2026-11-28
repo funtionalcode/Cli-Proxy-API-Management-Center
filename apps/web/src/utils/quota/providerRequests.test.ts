@@ -4198,6 +4198,37 @@ describe('probeXaiInference', () => {
 });
 
 describe('fetchAntigravityQuota', () => {
+  const appealUrl = 'https://forms.gle/test-form?case=abc%2B123#appeal';
+  const appealResponse = {
+    statusCode: 403, hasStatusCode: true, header: {}, bodyText: '',
+    body: { error: {
+      message: 'This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.',
+      details: [{
+        '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+        reason: 'TOS_VIOLATION', metadata: { appeal_url: appealUrl },
+      }],
+    } },
+  };
+  const appealFile = { name: 'ag.json', type: 'antigravity', authIndex: 'ag', project_id: 'proj' };
+
+  it('retains the upstream appeal URL when a later fallback returns a generic failure', async () => {
+    mocks.request.mockResolvedValueOnce(appealResponse).mockResolvedValue({
+      statusCode: 404, hasStatusCode: true, header: {}, bodyText: 'not found', body: null,
+    });
+    await expect(fetchAntigravityQuota(appealFile, t)).rejects.toMatchObject({
+      status: 403, message: `403 ${appealResponse.body.error.message}\n${appealUrl}`, appealUrl,
+    });
+  });
+
+  it('retains the appeal even when the model catalog subsequently returns quota data', async () => {
+    mocks.request.mockResolvedValueOnce(appealResponse).mockResolvedValue({
+      statusCode: 200, hasStatusCode: true, header: {}, bodyText: '', body: { groups: [] },
+    });
+    await expect(fetchAntigravityQuota(appealFile, t)).resolves.toMatchObject({
+      quotaInventoryObserved: true, appealUrl,
+    });
+  });
+
   it('uses quota summary data and includes subscription plan data', async () => {
     mocks.getSubscription.mockResolvedValue({
       plan: 'pro',

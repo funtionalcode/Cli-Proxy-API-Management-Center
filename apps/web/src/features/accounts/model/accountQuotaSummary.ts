@@ -43,6 +43,7 @@ export type AccountQuotaSource = 'cache' | 'observed-header' | 'none';
 export type AccountQuotaSortDirection = 'asc' | 'desc';
 
 export interface AccountQuotaSummary {
+  appealUrl?: string;
   status: AccountQuotaStatus;
   remainingPercent: number | null;
   usedPercent: number | null;
@@ -949,6 +950,9 @@ export const resolveAccountQuota = (
   const filePlanType = readPlanType(file);
   if (file.disabled === true) {
     return {
+      ...(provider === 'antigravity' && {
+        appealUrl: getCredentialScopedQuotaState(stores.antigravityQuota, file)?.appealUrl,
+      }),
       status: 'disabled',
       remainingPercent: null,
       usedPercent: null,
@@ -1056,7 +1060,10 @@ export const resolveAccountQuota = (
     const planType = antigravityPlanType;
     if (quota.status === 'loading') return loadingQuota(planType);
     if (quota.status === 'error') {
-      return quotaFromError(quota.error, planType, quota.errorStatus, quota.failedAtMs);
+      return {
+        ...quotaFromError(quota.error, planType, quota.errorStatus, quota.failedAtMs),
+        appealUrl: quota.appealUrl,
+      };
     }
     const availability = summarizeGroupedQuotaAvailability(
       quota.groups.flatMap((group) =>
@@ -1079,11 +1086,13 @@ export const resolveAccountQuota = (
     if (!availability) {
       return {
         ...emptyQuota(planType),
+        appealUrl: quota.appealUrl,
         fetchedAtMs: quota.fetchedAtMs,
       };
     }
     return {
       status: getQuotaStatusFromRemaining(availability.remainingPercent),
+      appealUrl: quota.appealUrl,
       remainingPercent: availability.remainingPercent,
       usedPercent: clampPercent(100 - availability.remainingPercent),
       resetLabel: availability.resetLabel,

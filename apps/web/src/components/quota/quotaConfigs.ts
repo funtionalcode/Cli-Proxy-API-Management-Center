@@ -674,6 +674,7 @@ export const ANTIGRAVITY_CONFIG: QuotaConfig<AntigravityQuotaState, AntigravityQ
   buildSuccessState: (data, file) => ({
     status: 'success',
     groups: data.groups,
+    appealUrl: data.appealUrl,
     quotaInventoryObserved: data.quotaInventoryObserved,
     subscription: data.subscription ?? null,
     serverTimeOffsetMs: data.serverTimeOffsetMs,

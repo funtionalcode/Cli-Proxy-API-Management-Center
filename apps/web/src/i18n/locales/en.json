@@ -1451,6 +1451,7 @@
     "health_check_error_provider_missing": "Provider configuration no longer exists"
   },
   "accounts": {
+    "tos_appeal": "Submit appeal",
     "title": "Credential Management",
     "subtitle": "Manage login credentials, availability, remaining allowance, and inspection results in one place.",
     "tabs_label": "Credential management views",

@@ -1447,6 +1447,7 @@
     "health_check_error_provider_missing": "提供商設定已不存在"
   },
   "accounts": {
+    "tos_appeal": "提交申訴",
     "title": "憑證管理",
     "subtitle": "統一管理登入憑證、可用狀態、剩餘額度和巡檢結果。",
     "tabs_label": "憑證管理視圖",

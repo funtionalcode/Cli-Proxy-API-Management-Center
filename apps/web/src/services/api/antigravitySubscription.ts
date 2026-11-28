@@ -1,4 +1,5 @@
 import { apiCallApi, getApiCallErrorMessage } from './apiCall';
+import { AntigravityAppealError, getAntigravityAppealError } from '@/utils/quota/antigravityAppeal';
 import { createScopedApiRequestConfig, type ApiClientRequestScope } from './client';
 import { ANTIGRAVITY_CODE_ASSIST_URLS, ANTIGRAVITY_REQUEST_HEADERS } from '@/utils/quota/constants';
 import { createStatusError, getStatusFromError } from '@/utils/quota/formatters';
@@ -129,6 +130,8 @@ export const antigravitySubscriptionApi = {
         );
 
         if (result.statusCode < 200 || result.statusCode >= 300) {
+          const appeal = getAntigravityAppealError(result.statusCode, result.body);
+          if (appeal) throw appeal;
           lastError = getApiCallErrorMessage(result);
           lastStatus = result.statusCode;
           if (result.statusCode === 429) {
@@ -139,6 +142,7 @@ export const antigravitySubscriptionApi = {
 
         return parseAntigravitySubscriptionSummary(result.body ?? result.bodyText);
       } catch (err: unknown) {
+        if (err instanceof AntigravityAppealError) throw err;
         if (getStatusFromError(err) === 429) {
           throw err;
         }
