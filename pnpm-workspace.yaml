@@ -1,6 +1,9 @@
 packages:
   - apps/web
-  - apps/docs
+
+overrides:
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.1
+  follow-redirects: 1.16.2
 
 allowBuilds:
   '@parcel/watcher': false
