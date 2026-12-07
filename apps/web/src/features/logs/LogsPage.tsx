@@ -1041,7 +1041,11 @@ function LogsPageContent() {
         </button>
       </div>
 
-      <div className={styles.content}>
+      <div
+        className={
+          activeTab === 'success' ? `${styles.content} ${styles.successContent}` : styles.content
+        }
+      >
         {activeTab === 'new-api' && <NewAPIUserLogs />}
         {activeTab === 'logs' && (
           <Card className={styles.logCard}>
@@ -1805,7 +1809,7 @@ function LogsPageContent() {
 
               {successLogsError && <div className="error-box">{successLogsError}</div>}
 
-              <div className={styles.errorPanel}>
+              <div>
                 {loadingSuccesses ? (
                   <div className="hint">{t('common.loading')}</div>
                 ) : successLogs.length === 0 ? (

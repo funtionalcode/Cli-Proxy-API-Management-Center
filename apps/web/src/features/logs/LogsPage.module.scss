@@ -467,6 +467,18 @@
   border-top: 1px solid var(--border-color);
 }
 
+.successContent {
+  overflow-y: auto;
+
+  @include mobile {
+    overflow: visible;
+  }
+
+  .paginationFooter {
+    position: static;
+  }
+}
+
 
 .loadMoreBanner {
   position: sticky;
