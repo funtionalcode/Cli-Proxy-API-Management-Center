@@ -4182,7 +4182,17 @@
     "request_logs_filter_from": "開始時間",
     "request_logs_filter_to": "結束時間",
     "request_logs_filter_apply": "篩選",
-    "request_logs_filter_reset": "重置"
+    "request_logs_filter_reset": "重置",
+    "request_log_policy_title": "請求記錄策略",
+    "request_log_policy_description": "名稱須完全相符。同一清單內的名稱為 OR 關係，模型與使用者名稱清單之間為 AND 關係。空清單不限制該條件；兩個清單皆空時記錄所有請求。",
+    "request_log_policy_unsupported": "此 CPA 版本不支援依條件篩選請求記錄，仍可使用原有的請求記錄開關。",
+    "request_log_policy_unavailable": "連線至 CPA 後才能管理請求記錄設定。",
+    "request_log_policy_models": "模型名稱",
+    "request_log_policy_models_placeholder": "每行輸入一個完全相符的模型名稱",
+    "request_log_policy_usernames": "New API 使用者名稱",
+    "request_log_policy_usernames_placeholder": "每行輸入一個完全相符的使用者名稱",
+    "request_log_policy_loading": "正在載入請求記錄設定...",
+    "request_log_policy_load_failed": "無法載入請求記錄設定。"
   },
   "config_management": {
     "title": "設定面板",

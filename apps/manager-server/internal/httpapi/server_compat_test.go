@@ -1525,6 +1525,71 @@ func TestServerCompatV8ReadOnlyManagementProxy(t *testing.T) {
 	}
 }
 
+func TestServerCompatV8RequestLogConfigManagementProxy(t *testing.T) {
+	cpa := testutil.NewCPAMock(t)
+	setup := &store.Setup{CPAUpstreamURL: cpa.URL(), ManagementKey: "management-key", Queue: "usage", PopSide: "right"}
+	handler, _ := newCompatHandler(t, testutil.NewConfig(t), setup)
+	const path = "/v8/management/config/observability/logs"
+
+	get := testutil.Request(t, handler, http.MethodGet, path, "", testutil.AdminKey)
+	testutil.RequireStatus(t, get, http.StatusOK)
+	var policy struct {
+		Models    []string `json:"request-log-models"`
+		Usernames []string `json:"request-log-usernames"`
+	}
+	if err := json.Unmarshal(get.Body.Bytes(), &policy); err != nil {
+		t.Fatalf("decode forwarded request-log policy: %v", err)
+	}
+	if policy.Models == nil || policy.Usernames == nil {
+		t.Fatalf("forwarded request-log policy omitted filter arrays: %#v", policy)
+	}
+	patchBody := `{"request-log":true,"request-log-models":["gpt-5"],"request-log-usernames":["alice"]}`
+	patch := testutil.Request(t, handler, http.MethodPatch, path, patchBody, testutil.AdminKey)
+	testutil.RequireStatus(t, patch, http.StatusOK)
+	forwarded, ok := cpa.LastRequest(path)
+	if !ok || forwarded.Method != http.MethodPatch || forwarded.Authorization != "Bearer management-key" || forwarded.Body != patchBody {
+		t.Fatalf("forwarded request = %#v, want authenticated exact PATCH body", forwarded)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		method string
+		body   string
+		key    string
+		want   int
+	}{
+		{name: "missing admin key", method: http.MethodPatch, body: patchBody, want: http.StatusUnauthorized},
+		{name: "wrong admin key", method: http.MethodGet, key: "wrong-key", want: http.StatusUnauthorized},
+		{name: "put disabled", method: http.MethodPut, key: testutil.AdminKey, want: http.StatusMethodNotAllowed},
+		{name: "delete disabled", method: http.MethodDelete, key: testutil.AdminKey, want: http.StatusMethodNotAllowed},
+		{name: "unknown config field", method: http.MethodPatch, body: `{"debug":true}`, key: testutil.AdminKey, want: http.StatusBadRequest},
+		{name: "malformed list", method: http.MethodPatch, body: `{"request-log-models":[7]}`, key: testutil.AdminKey, want: http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := len(cpa.Requests())
+			rr := testutil.Request(t, handler, tc.method, path, tc.body, tc.key)
+			testutil.RequireStatus(t, rr, tc.want)
+			if requests := cpa.Requests(); len(requests) != before {
+				t.Fatalf("rejected %s reached CPA: %#v", tc.method, requests[before:])
+			}
+		})
+	}
+
+	for _, target := range []string{
+		"/v8/management/config/observability/logs/",
+		"/v8/management/config/observability/logs/../api-keys",
+	} {
+		before := len(cpa.Requests())
+		rr := testutil.Request(t, handler, http.MethodGet, target, "", testutil.AdminKey)
+		if rr.Code == http.StatusOK {
+			t.Fatalf("unexpected successful request to %s", target)
+		}
+		if requests := cpa.Requests(); len(requests) != before {
+			t.Fatalf("rejected path %s reached CPA: %#v", target, requests[before:])
+		}
+	}
+}
+
 func TestServerCompatPluginProxyRoutes(t *testing.T) {
 	type observedRequest struct {
 		method            string

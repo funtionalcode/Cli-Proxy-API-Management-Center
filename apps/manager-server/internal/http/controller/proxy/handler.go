@@ -53,6 +53,20 @@ func (h *Handler) V8ReadOnlyManagement(w http.ResponseWriter, r *http.Request) {
 	h.App.ProxyService.ProxyV8ReadOnlyManagement(w, r, response.Error, response.MethodNotAllowed)
 }
 
+// V8RequestLogConfigManagement proxies the narrowly-scoped request log policy endpoint.
+func (h *Handler) V8RequestLogConfigManagement(w http.ResponseWriter, r *http.Request) {
+	ok, err := h.App.AdminAuthService.VerifyHeader(r.Context(), r.Header.Get("Authorization"))
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err)
+		return
+	}
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, errors.New("invalid admin key"))
+		return
+	}
+	h.App.ProxyService.ProxyV8RequestLogConfigManagement(w, r, response.Error, response.MethodNotAllowed)
+}
+
 func (h *Handler) CPAResource(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet,

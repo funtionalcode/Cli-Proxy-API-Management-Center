@@ -4184,7 +4184,17 @@
     "request_logs_filter_from": "开始时间",
     "request_logs_filter_to": "结束时间",
     "request_logs_filter_apply": "筛选",
-    "request_logs_filter_reset": "重置"
+    "request_logs_filter_reset": "重置",
+    "request_log_policy_title": "请求日志记录策略",
+    "request_log_policy_description": "名称按完全一致匹配。同一列表中的名称为 OR 关系，模型与用户名列表之间为 AND 关系。空列表不限制该条件；两列表都为空时记录所有请求。",
+    "request_log_policy_unsupported": "此 CPA 版本不支持按条件筛选请求日志，仍可使用原有请求日志开关。",
+    "request_log_policy_unavailable": "连接到 CPA 后才能管理请求日志设置。",
+    "request_log_policy_models": "模型名称",
+    "request_log_policy_models_placeholder": "每行填写一个完全一致的模型名称",
+    "request_log_policy_usernames": "New API 用户名",
+    "request_log_policy_usernames_placeholder": "每行填写一个完全一致的用户名",
+    "request_log_policy_loading": "正在加载请求日志设置...",
+    "request_log_policy_load_failed": "无法加载请求日志设置。"
   },
   "config_management": {
     "title": "配置面板",

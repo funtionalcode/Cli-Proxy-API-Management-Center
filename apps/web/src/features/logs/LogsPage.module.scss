@@ -407,6 +407,55 @@
   gap: 12px;
 }
 
+.requestLogPolicy {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  padding: $spacing-md;
+  border: 1px solid var(--border-subtle);
+  border-radius: $radius-md;
+  background: var(--surface-subtle);
+}
+
+.requestLogPolicyCopy {
+  min-width: 0;
+}
+
+.requestLogPolicyTitle {
+  margin-bottom: 4px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.requestLogPolicyFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $spacing-md;
+
+  :global(.form-group) {
+    margin: 0;
+  }
+
+  textarea {
+    min-height: 84px;
+    resize: vertical;
+  }
+}
+
+.requestLogPolicyActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.requestLogPolicyError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  color: var(--danger-color);
+}
+
 .paginationFooter {
   flex: 0 0 auto;
   position: sticky;
@@ -442,6 +491,12 @@
     > span {
       width: 100%;
     }
+  }
+}
+
+@include mobile {
+  .requestLogPolicyFields {
+    grid-template-columns: 1fr;
   }
 }
 

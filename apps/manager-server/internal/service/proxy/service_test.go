@@ -88,6 +88,49 @@ func TestInspectAuthFileOwnershipMutationRestoresStatusBody(t *testing.T) {
 	}
 }
 
+func TestV8RequestLogConfigPatchValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		body  string
+		valid bool
+	}{
+		{name: "enable with exact filters", body: `{"request-log":true,"request-log-models":["gpt-5","Claude-3"],"request-log-usernames":["alice"]}`, valid: true},
+		{name: "clear filters to capture all", body: `{"request-log-models":[],"request-log-usernames":[]}`, valid: true},
+		{name: "preserve exact whitespace", body: `{"request-log-usernames":[" Alice "]}`, valid: true},
+		{name: "empty patch", body: `{}`},
+		{name: "malformed json", body: `{"request-log":`},
+		{name: "unknown field", body: `{"debug":true}`},
+		{name: "non boolean switch", body: `{"request-log":"true"}`},
+		{name: "null list", body: `{"request-log-models":null}`},
+		{name: "non string list entry", body: `{"request-log-models":[1]}`},
+		{name: "empty list entry", body: `{"request-log-usernames":[""]}`},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := isValidV8RequestLogConfigPatch([]byte(tc.body)); got != tc.valid {
+				t.Fatalf("isValidV8RequestLogConfigPatch(%s) = %v, want %v", tc.body, got, tc.valid)
+			}
+		})
+	}
+}
+
+func TestIsCPAV8RequestLogConfigPath(t *testing.T) {
+	for _, tc := range []struct {
+		path string
+		want bool
+	}{
+		{path: "/v8/management/config/observability/logs", want: true},
+		{path: "/v8/management/config/observability/logs/", want: false},
+		{path: "/v8/management/config/observability/logs/../api-keys", want: false},
+		{path: "/v8/management/config/observability", want: false},
+	} {
+		if got := IsCPAV8RequestLogConfigPath(tc.path); got != tc.want {
+			t.Errorf("IsCPAV8RequestLogConfigPath(%q) = %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}
+
 func TestInspectAuthFileOwnershipMutationDetectsLegacyDisabledPatch(t *testing.T) {
 	req, err := http.NewRequest(
 		http.MethodPatch,

@@ -84,6 +84,7 @@ const cpaPluginResourcePrefix = "/v0/resource/plugins"
 const cpaManagementPrefix = "/v0/management"
 
 const cpaV8APIKeysConfigPath = "/v8/management/config/api-keys"
+const cpaV8RequestLogConfigPath = "/v8/management/config/observability/logs"
 const cpaV8NewAPIUserLogsPath = "/v8/management/observability/logs/requests"
 const codexInviteOriginHeader = "X-Codex-Invite-Origin"
 const managementOriginJSONField = "management_origin"
@@ -95,6 +96,7 @@ const authFileWriteContentSHA256Header = "X-CPAMP-Auth-File-Write-Content-SHA256
 
 const maxAuthFileMutationRequestBytes int64 = 10*1024*1024 + 64*1024
 const maxAuthFileMutationResponseBytes int64 = 1024 * 1024
+const maxV8RequestLogConfigRequestBytes int64 = 64 * 1024
 const authFileOwnershipPersistenceTimeout = 5 * time.Second
 
 var errAuthFileMutationBodyTooLarge = errors.New("auth file mutation body is too large")
@@ -193,6 +195,35 @@ func (s *Service) ProxyV8ReadOnlyManagement(w http.ResponseWriter, r *http.Reque
 	if r.Method != http.MethodGet {
 		methodNotAllowed(w)
 		return
+	}
+	s.proxyToSavedSetup(w, r, writeError, true, false)
+}
+
+// ProxyV8RequestLogConfigManagement exposes only the request-log config subtree.
+func (s *Service) ProxyV8RequestLogConfigManagement(w http.ResponseWriter, r *http.Request, writeError func(http.ResponseWriter, int, error), methodNotAllowed func(http.ResponseWriter)) {
+	if !IsCPAV8RequestLogConfigPath(r.URL.Path) || !isCanonicalRequestPath(r.URL) {
+		writeError(w, http.StatusNotFound, errors.New("unsupported CPA request log config path"))
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodPatch {
+		methodNotAllowed(w)
+		return
+	}
+	if r.Method == http.MethodPatch {
+		body, err := io.ReadAll(io.LimitReader(r.Body, maxV8RequestLogConfigRequestBytes+1))
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		if int64(len(body)) > maxV8RequestLogConfigRequestBytes {
+			writeError(w, http.StatusRequestEntityTooLarge, errors.New("request log config body is too large"))
+			return
+		}
+		if !isValidV8RequestLogConfigPatch(body) {
+			writeError(w, http.StatusBadRequest, errors.New("invalid request log config patch"))
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
 	}
 	s.proxyToSavedSetup(w, r, writeError, true, false)
 }
@@ -1458,6 +1489,46 @@ func IsCPAV8ReadOnlyManagementPath(path string) bool {
 	}
 	name, ok := strings.CutPrefix(path, cpaV8NewAPIUserLogsPath+"/file/")
 	return ok && strings.HasSuffix(name, ".log") && !strings.ContainsAny(name, "/\\")
+}
+
+// IsCPAV8RequestLogConfigPath matches the single v8 config path safe for policy edits.
+func IsCPAV8RequestLogConfigPath(path string) bool {
+	return path == cpaV8RequestLogConfigPath
+}
+
+func isValidV8RequestLogConfigPatch(body []byte) bool {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil || fields == nil || len(fields) == 0 {
+		return false
+	}
+
+	for field, raw := range fields {
+		raw = bytes.TrimSpace(raw)
+		switch field {
+		case "request-log":
+			var enabled bool
+			if bytes.Equal(raw, []byte("null")) || json.Unmarshal(raw, &enabled) != nil {
+				return false
+			}
+		case "request-log-models", "request-log-usernames":
+			if bytes.Equal(raw, []byte("null")) {
+				return false
+			}
+			var entries []json.RawMessage
+			if err := json.Unmarshal(raw, &entries); err != nil || entries == nil {
+				return false
+			}
+			for _, entry := range entries {
+				var name *string
+				if err := json.Unmarshal(entry, &name); err != nil || name == nil || *name == "" {
+					return false
+				}
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // isCanonicalRequestPath rejects percent-encoded or dot-segment paths. The

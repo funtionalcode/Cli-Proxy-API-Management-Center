@@ -4189,7 +4189,17 @@
     "request_logs_filter_from": "С",
     "request_logs_filter_to": "По",
     "request_logs_filter_apply": "Фильтр",
-    "request_logs_filter_reset": "Сброс"
+    "request_logs_filter_reset": "Сброс",
+    "request_log_policy_title": "Правило записи запросов",
+    "request_log_policy_description": "Имена должны совпадать точно. Между именами в одном списке действует OR, между списками моделей и пользователей — AND. Пустой список не ограничивает этот параметр; если оба списка пусты, записываются все запросы.",
+    "request_log_policy_unsupported": "Эта версия CPA не поддерживает выборочную запись запросов. Доступен прежний переключатель записи запросов.",
+    "request_log_policy_unavailable": "Подключитесь к CPA, чтобы изменить настройки записи запросов.",
+    "request_log_policy_models": "Модели",
+    "request_log_policy_models_placeholder": "Укажите точное имя модели в каждой строке",
+    "request_log_policy_usernames": "Имена пользователей New API",
+    "request_log_policy_usernames_placeholder": "Укажите точное имя пользователя в каждой строке",
+    "request_log_policy_loading": "Загрузка настроек журналирования запросов...",
+    "request_log_policy_load_failed": "Не удалось загрузить настройки журналирования запросов."
   },
   "config_management": {
     "title": "Панель конфигурации",

@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Card } from '@/components/ui/Card';
@@ -25,7 +25,12 @@ import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import { logsApi } from '@/services/api/logs';
-import type { LogsQuery, LogsResponse } from '@/services/api/logs';
+import {
+  supportsSelectiveRequestLogs,
+  type LogsQuery,
+  type LogsResponse,
+  type RequestLogPolicy,
+} from '@/services/api/logs';
 import { configApi } from '@/services/api/config';
 import { copyToClipboard } from '@/utils/clipboard';
 import { downloadBlob } from '@/utils/download';
@@ -139,6 +144,8 @@ function LogsPageContent() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showNotification, showConfirmation } = useNotificationStore();
   const connectionStatus = useAuthStore((state) => state.connectionStatus);
+  const apiBase = useAuthStore((state) => state.apiBase);
+  const managementKey = useAuthStore((state) => state.managementKey);
   const config = useConfigStore((state) => state.config);
   const updateConfigValue = useConfigStore((state) => state.updateConfigValue);
   const clearCache = useConfigStore((state) => state.clearCache);
@@ -178,6 +185,15 @@ function LogsPageContent() {
   const [successLogsTotalPages, setSuccessLogsTotalPages] = useState(0);
   const [loadingSuccesses, setLoadingSuccesses] = useState(false);
   const [successLogsError, setSuccessLogsError] = useState('');
+  const [requestLogEnabledDraft, setRequestLogEnabledDraft] = useState(requestLogEnabled);
+  const [requestLogModelsDraft, setRequestLogModelsDraft] = useState('');
+  const [requestLogUsernamesDraft, setRequestLogUsernamesDraft] = useState('');
+  const [requestLogPolicyLoading, setRequestLogPolicyLoading] = useState(true);
+  const [requestLogPolicyLoaded, setRequestLogPolicyLoaded] = useState(false);
+  const [requestLogPolicySupported, setRequestLogPolicySupported] = useState(false);
+  const [requestLogPolicySaving, setRequestLogPolicySaving] = useState(false);
+  const [requestLogPolicyError, setRequestLogPolicyError] = useState(false);
+  const [requestLogPolicyReload, setRequestLogPolicyReload] = useState(0);
   const [requestLogPageSizeSetting, setRequestLogPageSize] = useLocalStorage<number>(
     'logsPage.requestLogPageSize',
     DEFAULT_REQUEST_LOG_PAGE_SIZE
@@ -264,6 +280,50 @@ function LogsPageContent() {
     }
     setSearchParams(nextParams, { replace: true });
   };
+
+  useEffect(() => {
+    if (connectionStatus !== 'connected') {
+      setRequestLogPolicyLoading(false);
+      setRequestLogPolicyLoaded(false);
+      setRequestLogPolicySupported(false);
+      return;
+    }
+
+    let cancelled = false;
+    setRequestLogPolicyLoading(true);
+    setRequestLogPolicyLoaded(false);
+    setRequestLogPolicySupported(false);
+    setRequestLogPolicyError(false);
+    void logsApi
+      .getNewAPIRequestLogPolicy({ apiBase, managementKey })
+      .then((policy) => {
+        if (cancelled) return;
+        if (!supportsSelectiveRequestLogs(policy)) {
+          setRequestLogPolicySupported(false);
+          setRequestLogPolicyLoaded(true);
+          return;
+        }
+
+        setRequestLogPolicySupported(true);
+        setRequestLogPolicyLoaded(true);
+
+        const enabled =
+          typeof policy['request-log'] === 'boolean' ? policy['request-log'] : requestLogEnabled;
+        setRequestLogEnabledDraft(enabled);
+        setRequestLogModelsDraft(policy['request-log-models'].join('\n'));
+        setRequestLogUsernamesDraft(policy['request-log-usernames'].join('\n'));
+      })
+      .catch(() => {
+        if (!cancelled) setRequestLogPolicyError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setRequestLogPolicyLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiBase, connectionStatus, managementKey, requestLogPolicyReload, requestLogEnabled]);
 
   const loadLogs = async (incremental = false) => {
     if (!canLoadFileLogs) {
@@ -614,6 +674,35 @@ function LogsPageContent() {
         `${t('notification.download_failed')}${message ? `: ${message}` : ''}`,
         'error'
       );
+    }
+  };
+
+  const saveRequestLogPolicy = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!requestLogPolicySupported || !requestLogPolicyLoaded || requestLogPolicySaving) return;
+
+    const policy: RequestLogPolicy = {
+      'request-log': requestLogEnabledDraft,
+      'request-log-models': requestLogModelsDraft
+        .split(/\r?\n/)
+        .map((name) => name.trim())
+        .filter(Boolean),
+      'request-log-usernames': requestLogUsernamesDraft
+        .split(/\r?\n/)
+        .map((name) => name.trim())
+        .filter(Boolean),
+    };
+    setRequestLogPolicySaving(true);
+    try {
+      await logsApi.updateNewAPIRequestLogPolicy({ apiBase, managementKey }, policy);
+      updateConfigValue('request-log', requestLogEnabledDraft);
+      clearCache('request-log');
+      showNotification(t('notification.save_success'), 'success');
+    } catch (err: unknown) {
+      const message = getErrorMessage(err);
+      showNotification(`${t('notification.save_failed')}${message ? `: ${message}` : ''}`, 'error');
+    } finally {
+      setRequestLogPolicySaving(false);
     }
   };
 
@@ -1604,13 +1693,100 @@ function LogsPageContent() {
                 </div>
               </div>
 
+              {requestLogPolicyLoading ? (
+                <div className={styles.requestLogPolicy}>
+                  <div className="hint">{t('logs.request_log_policy_loading')}</div>
+                </div>
+              ) : requestLogPolicyError ? (
+                <div className={styles.requestLogPolicy}>
+                  <div className={styles.requestLogPolicyError} role="alert">
+                    <span>{t('logs.request_log_policy_load_failed')}</span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setRequestLogPolicyReload((value) => value + 1)}
+                      disabled={disableControls}
+                    >
+                      {t('common.retry')}
+                    </Button>
+                  </div>
+                </div>
+              ) : requestLogPolicySupported ? (
+                <form className={styles.requestLogPolicy} onSubmit={saveRequestLogPolicy}>
+                  <div className={styles.requestLogPolicyCopy}>
+                    <div className={styles.requestLogPolicyTitle}>
+                      {t('logs.request_log_policy_title')}
+                    </div>
+                    <div className="hint">{t('logs.request_log_policy_description')}</div>
+                  </div>
+                  <ToggleSwitch
+                    label={t('basic_settings.request_log_enable')}
+                    checked={requestLogEnabledDraft}
+                    disabled={disableControls || requestLogPolicySaving}
+                    onChange={setRequestLogEnabledDraft}
+                  />
+                  <div className={styles.requestLogPolicyFields}>
+                    <label className="form-group">
+                      <span>{t('logs.request_log_policy_models')}</span>
+                      <textarea
+                        className="input"
+                        rows={3}
+                        value={requestLogModelsDraft}
+                        onChange={(event) => setRequestLogModelsDraft(event.target.value)}
+                        placeholder={t('logs.request_log_policy_models_placeholder')}
+                        disabled={disableControls || requestLogPolicySaving}
+                      />
+                    </label>
+                    <label className="form-group">
+                      <span>{t('logs.request_log_policy_usernames')}</span>
+                      <textarea
+                        className="input"
+                        rows={3}
+                        value={requestLogUsernamesDraft}
+                        onChange={(event) => setRequestLogUsernamesDraft(event.target.value)}
+                        placeholder={t('logs.request_log_policy_usernames_placeholder')}
+                        disabled={disableControls || requestLogPolicySaving}
+                      />
+                    </label>
+                  </div>
+                  <div className={styles.requestLogPolicyActions}>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      loading={requestLogPolicySaving}
+                      disabled={
+                        disableControls || !requestLogPolicyLoaded || requestLogPolicySaving
+                      }
+                    >
+                      {t('common.save')}
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <div className={styles.requestLogPolicy}>
+                  <div className={styles.requestLogPolicyCopy}>
+                    <div className={styles.requestLogPolicyTitle}>
+                      {t('logs.request_log_policy_title')}
+                    </div>
+                    <div className="hint">
+                      {t(
+                        requestLogPolicyLoaded
+                          ? 'logs.request_log_policy_unsupported'
+                          : 'logs.request_log_policy_unavailable'
+                      )}
+                    </div>
+                  </div>
+                  <ToggleSwitch
+                    label={t('basic_settings.request_log_enable')}
+                    checked={requestLogEnabled}
+                    disabled={disableControls || !requestLogPolicyLoaded}
+                    onChange={toggleRequestLog}
+                  />
+                </div>
+              )}
+
               <div className={styles.toggleRow}>
-                <ToggleSwitch
-                  label={t('basic_settings.request_log_enable')}
-                  checked={requestLogEnabled}
-                  disabled={disableControls}
-                  onChange={toggleRequestLog}
-                />
                 <ToggleSwitch
                   label={t('logs.success_logs_enable')}
                   checked={successRequestLogEnabled}

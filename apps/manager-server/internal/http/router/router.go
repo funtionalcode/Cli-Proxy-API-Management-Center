@@ -135,6 +135,10 @@ func rootHandler(
 			middleware.WithCORS(appCtx.Config, proxyHandler.CPAResource)(w, r)
 			return
 		}
+		if proxysvc.IsCPAV8RequestLogConfigPath(r.URL.Path) {
+			middleware.WithCORS(appCtx.Config, proxyHandler.V8RequestLogConfigManagement)(w, r)
+			return
+		}
 		if proxysvc.IsCPAV8ReadOnlyManagementPath(r.URL.Path) {
 			middleware.WithCORS(appCtx.Config, proxyHandler.V8ReadOnlyManagement)(w, r)
 			return

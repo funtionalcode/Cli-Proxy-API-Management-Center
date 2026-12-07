@@ -118,6 +118,20 @@ func (m *CPAMock) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, []string{})
+	case r.URL.Path == "/v8/management/config/observability/logs":
+		if !m.hasManagementAuth(r) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		if r.Method == http.MethodGet {
+			writeJSON(w, map[string]any{
+				"request-log":           true,
+				"request-log-models":    []string{},
+				"request-log-usernames": []string{},
+			})
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
 	case strings.HasPrefix(r.URL.Path, "/v0/management/"):
 		if !m.hasManagementAuth(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)

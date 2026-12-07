@@ -43,6 +43,12 @@ export interface RequestLogFilesQuery {
   to?: number;
 }
 
+export interface RequestLogPolicy {
+  'request-log'?: boolean;
+  'request-log-models'?: string[];
+  'request-log-usernames'?: string[];
+}
+
 export interface SuccessLogFile {
   name: string;
   size?: number;
@@ -133,12 +139,29 @@ const newAPIRequestLogConfig = (scope: ApiClientRequestScope) => {
     baseURL: `${config.baseURL?.slice(0, -MANAGEMENT_API_PREFIX.length) ?? ''}/v8/management`,
   };
 };
+const newAPIRequestLogPolicyPath = '/config/observability/logs';
 
 const hasHttpStatus = (error: unknown, status: number): boolean =>
   typeof error === 'object' &&
   error !== null &&
   'status' in error &&
   (error as { status?: unknown }).status === status;
+
+export const supportsSelectiveRequestLogs = (
+  policy: unknown
+): policy is RequestLogPolicy & {
+  'request-log-models': string[];
+  'request-log-usernames': string[];
+} => {
+  if (typeof policy !== 'object' || policy === null) return false;
+  const config = policy as RequestLogPolicy;
+  return (
+    Array.isArray(config['request-log-models']) &&
+    config['request-log-models'].every((name) => typeof name === 'string') &&
+    Array.isArray(config['request-log-usernames']) &&
+    config['request-log-usernames'].every((name) => typeof name === 'string')
+  );
+};
 
 export const normalizeLogsResponse = (value: unknown): LogsResponse => {
   const source = asRecord(value);
@@ -162,6 +185,23 @@ export const normalizeLogsResponse = (value: unknown): LogsResponse => {
 };
 
 export const logsApi = {
+  async getNewAPIRequestLogPolicy(
+    scope: ApiClientRequestScope
+  ): Promise<RequestLogPolicy | null> {
+    try {
+      return await apiClient.get<RequestLogPolicy>(
+        newAPIRequestLogPolicyPath,
+        newAPIRequestLogConfig(scope)
+      );
+    } catch (error: unknown) {
+      if (hasHttpStatus(error, 404)) return null;
+      throw error;
+    }
+  },
+
+  updateNewAPIRequestLogPolicy: (scope: ApiClientRequestScope, policy: RequestLogPolicy) =>
+    apiClient.patch(newAPIRequestLogPolicyPath, policy, newAPIRequestLogConfig(scope)),
+
   async fetchNewAPIUserLogs(
     scope: ApiClientRequestScope,
     userId: string,

@@ -4189,7 +4189,17 @@
     "request_logs_filter_from": "From",
     "request_logs_filter_to": "To",
     "request_logs_filter_apply": "Filter",
-    "request_logs_filter_reset": "Reset"
+    "request_logs_filter_reset": "Reset",
+    "request_log_policy_title": "Request log capture policy",
+    "request_log_policy_description": "Names match exactly. Names within a list use OR; model and username lists use AND. An empty list adds no restriction; leave both empty to record all requests.",
+    "request_log_policy_unsupported": "This CPA does not support selective request-log capture. The legacy request-log switch remains available.",
+    "request_log_policy_unavailable": "Connect to CPA to manage request-log settings.",
+    "request_log_policy_models": "Models",
+    "request_log_policy_models_placeholder": "Enter one exact model name per line",
+    "request_log_policy_usernames": "New API usernames",
+    "request_log_policy_usernames_placeholder": "Enter one exact username per line",
+    "request_log_policy_loading": "Loading request log settings...",
+    "request_log_policy_load_failed": "Could not load request log settings."
   },
   "config_management": {
     "title": "Config Panel",

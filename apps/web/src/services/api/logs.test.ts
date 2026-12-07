@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { mocks } = vi.hoisted(() => ({
   mocks: {
     get: vi.fn(),
+    patch: vi.fn(),
     delete: vi.fn(),
     getRaw: vi.fn(),
   },
@@ -12,20 +13,75 @@ vi.mock('./client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./client')>()),
   apiClient: {
     get: mocks.get,
+    patch: mocks.patch,
     delete: mocks.delete,
     getRaw: mocks.getRaw,
   },
 }));
 
-import { logsApi, normalizeLogsResponse } from './logs';
+import { logsApi, normalizeLogsResponse, supportsSelectiveRequestLogs } from './logs';
 
 beforeEach(() => {
   mocks.get.mockReset();
+  mocks.patch.mockReset();
   mocks.delete.mockReset();
   mocks.getRaw.mockReset();
 });
 
 describe('logs API', () => {
+  it('reads and atomically updates request log policy through the scoped v8 config path', async () => {
+    const scope = { apiBase: 'https://private-cpa.test', managementKey: 'fixture-key' };
+    const expectedScope = {
+      baseURL: 'https://private-cpa.test/v8/management',
+      headers: { Authorization: 'Bearer fixture-key' },
+      cpampScopedRequest: true,
+    };
+    const policy = {
+      'request-log': true,
+      'request-log-models': ['gpt-5', 'Claude-3'],
+      'request-log-usernames': ['Alice'],
+    };
+    mocks.get.mockResolvedValue(policy);
+    mocks.patch.mockResolvedValue({ ok: true });
+
+    await expect(logsApi.getNewAPIRequestLogPolicy(scope)).resolves.toEqual(policy);
+    expect(mocks.get).toHaveBeenCalledWith('/config/observability/logs', expectedScope);
+
+    await logsApi.updateNewAPIRequestLogPolicy(scope, policy);
+    expect(mocks.patch).toHaveBeenCalledWith('/config/observability/logs', policy, expectedScope);
+  });
+
+  it('treats an explicitly unsupported request-log config path as unavailable', async () => {
+    mocks.get.mockRejectedValue({ status: 404 });
+    await expect(
+      logsApi.getNewAPIRequestLogPolicy({
+        apiBase: 'https://private-cpa.test',
+        managementKey: 'fixture-key',
+      })
+    ).resolves.toBeNull();
+  });
+
+  it('does not turn request-log config failures other than 404 into legacy fallback', async () => {
+    const failure = { status: 503 };
+    mocks.get.mockRejectedValue(failure);
+    await expect(
+      logsApi.getNewAPIRequestLogPolicy({
+        apiBase: 'https://private-cpa.test',
+        managementKey: 'fixture-key',
+      })
+    ).rejects.toEqual(failure);
+  });
+
+  it('requires both filter arrays before enabling selective request-log controls', () => {
+    expect(supportsSelectiveRequestLogs({ 'request-log': true })).toBe(false);
+    expect(
+      supportsSelectiveRequestLogs({
+        'request-log-models': [],
+        'request-log-usernames': [],
+      })
+    ).toBe(true);
+  });
+
   it('uses the selected CPA management origin and exact user ID for list and download', async () => {
     mocks.get.mockResolvedValue({ files: [{ name: 'chat request.log' }], page: 2, total: 31 });
     const scope = { apiBase: 'https://private-cpa.test', managementKey: 'fixture-key' };
