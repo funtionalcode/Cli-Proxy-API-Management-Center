@@ -83,10 +83,8 @@ type authFileWriteMutation struct {
 const cpaPluginResourcePrefix = "/v0/resource/plugins"
 const cpaManagementPrefix = "/v0/management"
 
-// cpaV8APIKeysConfigPath is the only CPA v8 management subtree Manager Server
-// forwards. Other v8 routes stay unreachable because the auth-file and config
-// mutation guards in this package only recognize their v0 paths.
 const cpaV8APIKeysConfigPath = "/v8/management/config/api-keys"
+const cpaV8NewAPIUserLogsPath = "/v8/management/observability/logs/requests"
 const codexInviteOriginHeader = "X-Codex-Invite-Origin"
 const managementOriginJSONField = "management_origin"
 const authFilePhysicalNameHeader = "X-CPAMP-Auth-File-Physical-Name"
@@ -186,11 +184,10 @@ func (s *Service) proxyWithSavedManagementKey(w http.ResponseWriter, r *http.Req
 	s.proxyToSavedSetup(w, r, writeError, true, false)
 }
 
-// ProxyV8APIKeysConfig forwards read-only CPA v8 provider API-key group views,
-// which carry group names that the flattened v0 key lists drop.
-func (s *Service) ProxyV8APIKeysConfig(w http.ResponseWriter, r *http.Request, writeError func(http.ResponseWriter, int, error), methodNotAllowed func(http.ResponseWriter)) {
-	if !IsCPAV8APIKeysConfigPath(r.URL.Path) || !isCanonicalRequestPath(r.URL) {
-		writeError(w, http.StatusNotFound, errors.New("proxy path must be under "+cpaV8APIKeysConfigPath))
+// ProxyV8ReadOnlyManagement forwards only explicitly allowed v8 admin reads.
+func (s *Service) ProxyV8ReadOnlyManagement(w http.ResponseWriter, r *http.Request, writeError func(http.ResponseWriter, int, error), methodNotAllowed func(http.ResponseWriter)) {
+	if !IsCPAV8ReadOnlyManagementPath(r.URL.Path) || !isCanonicalRequestPath(r.URL) {
+		writeError(w, http.StatusNotFound, errors.New("unsupported read-only CPA management path"))
 		return
 	}
 	if r.Method != http.MethodGet {
@@ -1454,10 +1451,13 @@ func IsCPAPluginResourcePath(path string) bool {
 	return cleaned == cpaPluginResourcePrefix || strings.HasPrefix(cleaned, cpaPluginResourcePrefix+"/")
 }
 
-// IsCPAV8APIKeysConfigPath matches the v8 API-key config subtree on a path
-// segment boundary, so siblings such as /config/api-keys-x are excluded.
-func IsCPAV8APIKeysConfigPath(path string) bool {
-	return path == cpaV8APIKeysConfigPath || strings.HasPrefix(path, cpaV8APIKeysConfigPath+"/")
+// IsCPAV8ReadOnlyManagementPath leaves all other v8 admin routes unreachable.
+func IsCPAV8ReadOnlyManagementPath(path string) bool {
+	if path == cpaV8APIKeysConfigPath || strings.HasPrefix(path, cpaV8APIKeysConfigPath+"/") || path == cpaV8NewAPIUserLogsPath {
+		return true
+	}
+	name, ok := strings.CutPrefix(path, cpaV8NewAPIUserLogsPath+"/file/")
+	return ok && strings.HasSuffix(name, ".log") && !strings.ContainsAny(name, "/\\")
 }
 
 // isCanonicalRequestPath rejects percent-encoded or dot-segment paths. The

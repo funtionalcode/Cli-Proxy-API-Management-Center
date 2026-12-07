@@ -8,7 +8,8 @@ const { mocks } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('./client', () => ({
+vi.mock('./client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./client')>()),
   apiClient: {
     get: mocks.get,
     delete: mocks.delete,
@@ -25,6 +26,38 @@ beforeEach(() => {
 });
 
 describe('logs API', () => {
+  it('uses the selected CPA management origin and exact user ID for list and download', async () => {
+    mocks.get.mockResolvedValue({ files: [{ name: 'chat request.log' }], page: 2, total: 31 });
+    const scope = { apiBase: 'https://private-cpa.test', managementKey: 'fixture-key' };
+    const expectedScope = {
+      baseURL: 'https://private-cpa.test/v8/management',
+      headers: { Authorization: 'Bearer fixture-key' },
+      cpampScopedRequest: true,
+    };
+
+    await expect(logsApi.fetchNewAPIUserLogs(scope, '42', 2, 20)).resolves.toEqual({
+      files: [{ name: 'chat request.log' }],
+      page: 2,
+      total: 31,
+    });
+    expect(mocks.get).toHaveBeenCalledWith('/observability/logs/requests', {
+      ...expectedScope,
+      params: { new_api_user_id: '42', page: 2, page_size: 20 },
+      timeout: expect.any(Number),
+    });
+
+    await logsApi.downloadNewAPIUserLog(scope, '42', 'chat request.log');
+    expect(mocks.getRaw).toHaveBeenCalledWith(
+      '/observability/logs/requests/file/chat%20request.log',
+      {
+        ...expectedScope,
+        params: { new_api_user_id: '42' },
+        responseType: 'blob',
+        timeout: expect.any(Number),
+      }
+    );
+  });
+
   it('normalizes legacy timestamp-based log responses', () => {
     expect(
       normalizeLogsResponse({

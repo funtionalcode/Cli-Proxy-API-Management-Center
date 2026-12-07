@@ -37,6 +37,7 @@ import { parseLogLine } from './hooks/logParsing';
 import { useLogFilters } from './hooks/useLogFilters';
 import { isNearBottom, useLogScroller } from './hooks/useLogScroller';
 import { isFileLogsAvailable } from './logFeatureAvailability';
+import { NewAPIUserLogs } from './NewAPIUserLogs';
 import {
   DEFAULT_REQUEST_LOG_PAGE_SIZE,
   normalizeRequestLogPageSize,
@@ -72,9 +73,9 @@ const getFormattedLogFilename = (name: string): string => {
 };
 
 const parseLogsTabParam = (value: string | null): TabType =>
-  value === 'errors' || value === 'success' ? value : 'logs';
+  value === 'errors' || value === 'success' || value === 'new-api' ? value : 'logs';
 
-type TabType = 'logs' | 'errors' | 'success';
+type TabType = 'logs' | 'errors' | 'success' | 'new-api';
 type LogPosition = Pick<LogsQuery, 'after' | 'cursor'>;
 
 const buildLogsQuery = (incremental: boolean, position: LogPosition): LogsQuery => {
@@ -552,7 +553,7 @@ function LogsPageContent() {
       return loadErrorLogs(errorLogsPage, requestLogPageSize, errorLogFilter);
     }
     return loadLogs(false);
-  }, connectionStatus === 'connected');
+  }, connectionStatus === 'connected' && activeTab !== 'new-api');
 
   const downloadErrorLog = async (name: string) => {
     try {
@@ -942,9 +943,17 @@ function LogsPageContent() {
         >
           {t('logs.success_logs_modal_title')}
         </button>
+        <button
+          type="button"
+          className={`${styles.tabItem} ${activeTab === 'new-api' ? styles.tabActive : ''}`}
+          onClick={() => handleTabChange('new-api')}
+        >
+          {t('logs.new_api_user_logs')}
+        </button>
       </div>
 
       <div className={styles.content}>
+        {activeTab === 'new-api' && <NewAPIUserLogs />}
         {activeTab === 'logs' && (
           <Card className={styles.logCard}>
             {error && <div className="error-box">{error}</div>}

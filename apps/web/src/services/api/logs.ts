@@ -2,7 +2,8 @@
  * 日志相关 API
  */
 
-import { apiClient } from './client';
+import { apiClient, createScopedApiRequestConfig, type ApiClientRequestScope } from './client';
+import { MANAGEMENT_API_PREFIX } from '@/utils/constants';
 import { LOGS_DOWNLOAD_TIMEOUT_MS, LOGS_TIMEOUT_MS } from '@/utils/constants';
 
 export interface LogsQuery {
@@ -124,6 +125,15 @@ const requestLogParams = (query: RequestLogFilesQuery = {}) => {
   return params;
 };
 
+const newAPIRequestLogsPath = '/observability/logs/requests';
+const newAPIRequestLogConfig = (scope: ApiClientRequestScope) => {
+  const config = createScopedApiRequestConfig(scope);
+  return {
+    ...config,
+    baseURL: `${config.baseURL?.slice(0, -MANAGEMENT_API_PREFIX.length) ?? ''}/v8/management`,
+  };
+};
+
 const hasHttpStatus = (error: unknown, status: number): boolean =>
   typeof error === 'object' &&
   error !== null &&
@@ -152,6 +162,28 @@ export const normalizeLogsResponse = (value: unknown): LogsResponse => {
 };
 
 export const logsApi = {
+  async fetchNewAPIUserLogs(
+    scope: ApiClientRequestScope,
+    userId: string,
+    page: number,
+    pageSize: number
+  ): Promise<RequestLogFilesResponse> {
+    const data = await apiClient.get(newAPIRequestLogsPath, {
+      ...newAPIRequestLogConfig(scope),
+      params: { new_api_user_id: userId, ...requestLogParams({ page, pageSize }) },
+      timeout: LOGS_TIMEOUT_MS,
+    });
+    return normalizeRequestLogFilesResponse(data);
+  },
+
+  downloadNewAPIUserLog: (scope: ApiClientRequestScope, userId: string, name: string) =>
+    apiClient.getRaw(`${newAPIRequestLogsPath}/file/${encodeURIComponent(name)}`, {
+      ...newAPIRequestLogConfig(scope),
+      params: { new_api_user_id: userId },
+      responseType: 'blob',
+      timeout: LOGS_DOWNLOAD_TIMEOUT_MS,
+    }),
+
   async fetchLogs(params: LogsQuery = {}): Promise<LogsResponse> {
     const data = await apiClient.get('/logs', { params, timeout: LOGS_TIMEOUT_MS });
     return normalizeLogsResponse(data);

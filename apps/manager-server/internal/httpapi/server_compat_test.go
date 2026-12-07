@@ -1459,7 +1459,7 @@ func TestServerCompatProxyRoutes(t *testing.T) {
 	}
 }
 
-func TestServerCompatV8APIKeysConfigProxy(t *testing.T) {
+func TestServerCompatV8ReadOnlyManagementProxy(t *testing.T) {
 	cpa := testutil.NewCPAMock(t)
 	setup := &store.Setup{CPAUpstreamURL: cpa.URL(), ManagementKey: "management-key", Queue: "usage", PopSide: "right"}
 	handler, _ := newCompatHandler(t, testutil.NewConfig(t), setup)
@@ -1471,6 +1471,8 @@ func TestServerCompatV8APIKeysConfigProxy(t *testing.T) {
 	}{
 		{target: "/v8/management/config/api-keys?format=json", path: "/v8/management/config/api-keys", query: "format=json"},
 		{target: "/v8/management/config/api-keys/claude", path: "/v8/management/config/api-keys/claude"},
+		{target: "/v8/management/observability/logs/requests?new_api_user_id=42", path: "/v8/management/observability/logs/requests", query: "new_api_user_id=42"},
+		{target: "/v8/management/observability/logs/requests/file/model-request-a.log?new_api_user_id=42", path: "/v8/management/observability/logs/requests/file/model-request-a.log", query: "new_api_user_id=42"},
 	} {
 		rr := testutil.Request(t, handler, http.MethodGet, tc.target, "", testutil.AdminKey)
 		testutil.RequireStatus(t, rr, http.StatusOK)
@@ -1491,6 +1493,9 @@ func TestServerCompatV8APIKeysConfigProxy(t *testing.T) {
 		want   int
 	}{
 		{name: "missing admin key", method: http.MethodGet, target: "/v8/management/config/api-keys", want: http.StatusUnauthorized},
+		{name: "user logs unauthorized", method: http.MethodGet, target: "/v8/management/observability/logs/requests?new_api_user_id=42", key: "management-key", want: http.StatusUnauthorized},
+		{name: "user logs mutation", method: http.MethodDelete, target: "/v8/management/observability/logs/requests/file/model-request-a.log?new_api_user_id=42", key: testutil.AdminKey, want: http.StatusMethodNotAllowed},
+		{name: "other request log routes remain private", method: http.MethodGet, target: "/v8/management/observability/logs/requests/unscoped-request", key: testutil.AdminKey, want: http.StatusNotFound},
 		{name: "wrong admin key", method: http.MethodGet, target: "/v8/management/config/api-keys", key: "wrong-key", want: http.StatusUnauthorized},
 		{name: "CPA management key", method: http.MethodGet, target: "/v8/management/config/api-keys", key: "management-key", want: http.StatusUnauthorized},
 		{name: "put", method: http.MethodPut, target: "/v8/management/config/api-keys", key: testutil.AdminKey, want: http.StatusMethodNotAllowed},
