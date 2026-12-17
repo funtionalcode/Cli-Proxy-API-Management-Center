@@ -143,12 +143,10 @@ describe('useClaudeLimitReset explicit transaction', () => {
       expect(mocks.consume).not.toHaveBeenCalled();
       expect(mocks.showConfirmation.mock.calls[0][0].message).toContain(`reset_kind_${kind}`);
       await confirm();
-      expect(mocks.consume).toHaveBeenCalledExactlyOnceWith(
-        row.raw,
-        'org-1',
-        grantId,
-        options.requestScope
-      );
+      expect(mocks.consume).toHaveBeenCalledExactlyOnceWith(row.raw, 'org-1', grantId, {
+        ...options.requestScope,
+        auditButton: 'accounts.reset_claude',
+      });
     }
   );
 
@@ -225,14 +223,10 @@ describe('useClaudeLimitReset explicit transaction', () => {
       const onConfirm = mocks.showConfirmation.mock.calls[0][0].onConfirm;
       await Promise.all([onConfirm(), onConfirm()]);
     });
-    expect(mocks.consume).toHaveBeenCalledExactlyOnceWith(
-      row.raw,
-      'org-1',
-      'fable',
-      options.requestScope
-    );
+    const resetScope = { ...options.requestScope, auditButton: 'accounts.reset_claude' };
+    expect(mocks.consume).toHaveBeenCalledExactlyOnceWith(row.raw, 'org-1', 'fable', resetScope);
     expect(fetchQuota).toHaveBeenCalledTimes(2);
-    expect(mocks.resetGateway).toHaveBeenCalledExactlyOnceWith('auth-1', options.requestScope);
+    expect(mocks.resetGateway).toHaveBeenCalledExactlyOnceWith('auth-1', resetScope);
     expect(mocks.onGatewayReset).toHaveBeenCalledTimes(1);
     expect(
       useQuotaStore.getState().claudeQuota[getQuotaCredentialStoreKey(row.raw)].limitResets

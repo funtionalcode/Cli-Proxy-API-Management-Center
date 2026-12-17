@@ -12,6 +12,36 @@ export interface LogsQuery {
   limit?: number;
 }
 
+export interface AuditLogItem {
+  id: number;
+  timestamp: number;
+  action: string;
+  button?: string;
+  method: string;
+  route: string;
+  clientIp: string;
+  status: number;
+  durationMs: number;
+}
+
+export interface AuditLogsResponse {
+  items: AuditLogItem[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AuditLogsQuery {
+  page: number;
+  pageSize: number;
+  q?: string;
+  method?: string;
+  result?: string;
+  from?: number;
+  to?: number;
+}
+
 export interface LogsResponse {
   lines: string[];
   'line-count': number;
@@ -132,7 +162,7 @@ const requestLogParams = (query: RequestLogFilesQuery = {}) => {
 };
 
 const newAPIRequestLogsPath = '/observability/logs/requests';
-const newAPIRequestLogConfig = (scope: ApiClientRequestScope) => {
+const v8LogConfig = (scope: ApiClientRequestScope) => {
   const config = createScopedApiRequestConfig(scope);
   return {
     ...config,
@@ -185,13 +215,39 @@ export const normalizeLogsResponse = (value: unknown): LogsResponse => {
 };
 
 export const logsApi = {
+  async fetchAuditLogs(
+    scope: ApiClientRequestScope,
+    query: AuditLogsQuery,
+    signal?: AbortSignal
+  ): Promise<AuditLogsResponse | null> {
+    const { q, method, result, ...pagination } = query;
+    try {
+      const data = await apiClient.get<AuditLogsResponse>('/observability/logs/audit', {
+        ...v8LogConfig(scope),
+        params: {
+          ...requestLogParams(pagination),
+          q: q?.trim() || undefined,
+          method: method || undefined,
+          result: result || undefined,
+        },
+        timeout: LOGS_TIMEOUT_MS,
+        signal,
+      });
+      if (!Array.isArray(data?.items)) throw new Error('Invalid audit log response');
+      return data;
+    } catch (error) {
+      if (hasHttpStatus(error, 404)) return null;
+      throw error;
+    }
+  },
+
   async getNewAPIRequestLogPolicy(
     scope: ApiClientRequestScope
   ): Promise<RequestLogPolicy | null> {
     try {
       return await apiClient.get<RequestLogPolicy>(
         newAPIRequestLogPolicyPath,
-        newAPIRequestLogConfig(scope)
+        v8LogConfig(scope)
       );
     } catch (error: unknown) {
       if (hasHttpStatus(error, 404)) return null;
@@ -200,7 +256,7 @@ export const logsApi = {
   },
 
   updateNewAPIRequestLogPolicy: (scope: ApiClientRequestScope, policy: RequestLogPolicy) =>
-    apiClient.patch(newAPIRequestLogPolicyPath, policy, newAPIRequestLogConfig(scope)),
+    apiClient.patch(newAPIRequestLogPolicyPath, policy, v8LogConfig(scope)),
 
   async fetchNewAPIUserLogs(
     scope: ApiClientRequestScope,
@@ -209,7 +265,7 @@ export const logsApi = {
     pageSize: number
   ): Promise<RequestLogFilesResponse> {
     const data = await apiClient.get(newAPIRequestLogsPath, {
-      ...newAPIRequestLogConfig(scope),
+      ...v8LogConfig(scope),
       params: { new_api_user_id: userId, ...requestLogParams({ page, pageSize }) },
       timeout: LOGS_TIMEOUT_MS,
     });
@@ -218,7 +274,7 @@ export const logsApi = {
 
   downloadNewAPIUserLog: (scope: ApiClientRequestScope, userId: string, name: string) =>
     apiClient.getRaw(`${newAPIRequestLogsPath}/file/${encodeURIComponent(name)}`, {
-      ...newAPIRequestLogConfig(scope),
+      ...v8LogConfig(scope),
       params: { new_api_user_id: userId },
       responseType: 'blob',
       timeout: LOGS_DOWNLOAD_TIMEOUT_MS,

@@ -86,6 +86,7 @@ const cpaManagementPrefix = "/v0/management"
 const cpaV8APIKeysConfigPath = "/v8/management/config/api-keys"
 const cpaV8RequestLogConfigPath = "/v8/management/config/observability/logs"
 const cpaV8NewAPIUserLogsPath = "/v8/management/observability/logs/requests"
+const cpaV8AuditLogsPath = "/v8/management/observability/logs/audit"
 const codexInviteOriginHeader = "X-Codex-Invite-Origin"
 const managementOriginJSONField = "management_origin"
 const authFilePhysicalNameHeader = "X-CPAMP-Auth-File-Physical-Name"
@@ -1484,7 +1485,8 @@ func IsCPAPluginResourcePath(path string) bool {
 
 // IsCPAV8ReadOnlyManagementPath leaves all other v8 admin routes unreachable.
 func IsCPAV8ReadOnlyManagementPath(path string) bool {
-	if path == cpaV8APIKeysConfigPath || strings.HasPrefix(path, cpaV8APIKeysConfigPath+"/") || path == cpaV8NewAPIUserLogsPath {
+	if path == cpaV8APIKeysConfigPath || strings.HasPrefix(path, cpaV8APIKeysConfigPath+"/") ||
+		path == cpaV8NewAPIUserLogsPath || path == cpaV8AuditLogsPath {
 		return true
 	}
 	name, ok := strings.CutPrefix(path, cpaV8NewAPIUserLogsPath+"/file/")

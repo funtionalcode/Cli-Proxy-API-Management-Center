@@ -85,6 +85,13 @@ export const getDemoLogsResponse = () => ({
   cursorReset: false,
 });
 export const getDemoErrorLogsResponse = () => ({ files: [] });
+export const getDemoAuditLogsResponse = (_params: URLSearchParams) => ({
+  items: [],
+  page: 1,
+  pageSize: 10,
+  total: 0,
+  totalPages: 0,
+});
 export const getDemoLatestVersion = () => ({
   latest: '',
   current: '',

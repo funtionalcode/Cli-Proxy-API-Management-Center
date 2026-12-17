@@ -19,11 +19,15 @@ import {
   handleDemoRawRequest,
 } from '@/features/demo/demoApi';
 import { isDemoMode } from '@/features/demo/demoMode';
+import { resolveAuditButton } from './auditButton';
 
-export type ApiClientRequestScope = Pick<ApiClientConfig, 'apiBase' | 'managementKey'>;
+export type ApiClientRequestScope = Pick<ApiClientConfig, 'apiBase' | 'managementKey'> & {
+  auditButton?: string;
+};
 
 export type ScopedApiRequestConfig = AxiosRequestConfig & {
   cpampScopedRequest?: true;
+  cpampAuditButton?: string;
 };
 
 export const createScopedApiRequestConfig = (
@@ -36,6 +40,7 @@ export const createScopedApiRequestConfig = (
       }
     : {},
   cpampScopedRequest: true,
+  ...(scope.auditButton && { cpampAuditButton: scope.auditButton }),
 });
 
 class ApiClient {
@@ -155,6 +160,9 @@ class ApiClient {
         if (!scopedRequest && this.managementKey) {
           config.headers.Authorization = `Bearer ${this.managementKey}`;
         }
+
+        const button = resolveAuditButton(config as ScopedApiRequestConfig);
+        if (button) config.headers['X-CPAMP-Audit-Button'] = button;
 
         return config;
       },

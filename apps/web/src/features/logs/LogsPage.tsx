@@ -43,6 +43,7 @@ import { useLogFilters } from './hooks/useLogFilters';
 import { isNearBottom, useLogScroller } from './hooks/useLogScroller';
 import { isFileLogsAvailable } from './logFeatureAvailability';
 import { NewAPIUserLogs } from './NewAPIUserLogs';
+import { AuditLogs } from './AuditLogs';
 import {
   DEFAULT_REQUEST_LOG_PAGE_SIZE,
   normalizeRequestLogPageSize,
@@ -78,9 +79,11 @@ const getFormattedLogFilename = (name: string): string => {
 };
 
 const parseLogsTabParam = (value: string | null): TabType =>
-  value === 'errors' || value === 'success' || value === 'new-api' ? value : 'logs';
+  value === 'errors' || value === 'success' || value === 'new-api' || value === 'audit'
+    ? value
+    : 'logs';
 
-type TabType = 'logs' | 'errors' | 'success' | 'new-api';
+type TabType = 'logs' | 'errors' | 'success' | 'new-api' | 'audit';
 type LogPosition = Pick<LogsQuery, 'after' | 'cursor'>;
 
 const buildLogsQuery = (incremental: boolean, position: LogPosition): LogsQuery => {
@@ -613,7 +616,7 @@ function LogsPageContent() {
       return loadErrorLogs(errorLogsPage, requestLogPageSize, errorLogFilter);
     }
     return loadLogs(false);
-  }, connectionStatus === 'connected' && activeTab !== 'new-api');
+  }, connectionStatus === 'connected' && activeTab !== 'new-api' && activeTab !== 'audit');
 
   const downloadErrorLog = async (name: string) => {
     try {
@@ -1039,14 +1042,24 @@ function LogsPageContent() {
         >
           {t('logs.new_api_user_logs')}
         </button>
+        <button
+          type="button"
+          className={`${styles.tabItem} ${activeTab === 'audit' ? styles.tabActive : ''}`}
+          onClick={() => handleTabChange('audit')}
+        >
+          {t('logs.audit.title')}
+        </button>
       </div>
 
       <div
         className={
-          activeTab === 'success' ? `${styles.content} ${styles.successContent}` : styles.content
+          activeTab === 'success' || activeTab === 'audit'
+            ? `${styles.content} ${styles.successContent}`
+            : styles.content
         }
       >
         {activeTab === 'new-api' && <NewAPIUserLogs />}
+        {activeTab === 'audit' && <AuditLogs />}
         {activeTab === 'logs' && (
           <Card className={styles.logCard}>
             {error && <div className="error-box">{error}</div>}

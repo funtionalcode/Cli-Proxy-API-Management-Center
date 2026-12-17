@@ -1503,6 +1503,7 @@ describe('AccountsPage replacement flows', () => {
     expect(mocks.clearLocalCooldown).toHaveBeenCalledExactlyOnceWith('auth-1', {
       apiBase: 'http://cpa-a.local:8317',
       managementKey: 'manager-key',
+      auditButton: 'accounts.clear_cooldown',
     });
     expect(mocks.consumeResetCredit).not.toHaveBeenCalled();
     expect(mocks.batchSetStatus).not.toHaveBeenCalled();
@@ -5154,7 +5155,8 @@ describe('AccountsPage replacement flows', () => {
 
       expect(mocks.batchSetStatus).toHaveBeenCalledExactlyOnceWith(
         [getAuthFilePatchTarget(mocks.files[0])],
-        false
+        false,
+        'accounts.disable'
       );
       expect(statusToggle().props.disabled).toBe(true);
       await act(async () => {
@@ -5167,15 +5169,19 @@ describe('AccountsPage replacement flows', () => {
     }
   );
 
-  it.each([true, false])(
-    'keeps the full reload for a multi-row status action with enabled=%s',
-    async (enabled) => {
+  it.each([
+    { enabled: true, count: 2 },
+    { enabled: false, count: 2 },
+    { enabled: false, count: 1 },
+  ])(
+    'audits a batch status action with enabled=$enabled, count=$count and reloads only multiple rows',
+    async ({ enabled, count }) => {
       mocks.files = [
         makeCodexFile('first.json', 'auth-1', 'first@example.com'),
         makeCodexFile('second.json', 'auth-2', 'second@example.com'),
-      ];
+      ].slice(0, count);
       mocks.selectedFiles = new Set(mocks.files.map(getAuthFileSelectionKey));
-      mocks.selectionCount = 2;
+      mocks.selectionCount = count;
       const renderer = await renderAccountsPage();
       mocks.loadFiles.mockClear();
       mocks.deselectAll.mockClear();
@@ -5189,9 +5195,10 @@ describe('AccountsPage replacement flows', () => {
 
       expect(mocks.batchSetStatus).toHaveBeenCalledExactlyOnceWith(
         mocks.files.map(getAuthFilePatchTarget),
-        enabled
+        enabled,
+        enabled ? 'accounts.batch_enable' : 'accounts.batch_disable'
       );
-      expect(mocks.loadFiles).toHaveBeenCalledTimes(1);
+      expect(mocks.loadFiles).toHaveBeenCalledTimes(count > 1 ? 1 : 0);
       expect(mocks.deselectAll).toHaveBeenCalledTimes(1);
     }
   );
@@ -5205,9 +5212,11 @@ describe('AccountsPage replacement flows', () => {
       await findBatchMoreItem(renderer, 'websockets-enable').onClick();
     });
 
-    expect(mocks.batchPatchFields).toHaveBeenCalledWith([getAuthFilePatchTarget(mocks.files[0])], {
-      websockets: true,
-    });
+    expect(mocks.batchPatchFields).toHaveBeenCalledWith(
+      [getAuthFilePatchTarget(mocks.files[0])],
+      { websockets: true },
+      'accounts.websocket_on'
+    );
   });
 
   it('keeps batch weight editing visible in Accounts selection mode', async () => {
@@ -10571,7 +10580,8 @@ describe('AccountsPage replacement flows', () => {
     });
     expect(mocks.batchSetStatus).toHaveBeenCalledWith(
       [getAuthFilePatchTarget(mocks.files[0])],
-      false
+      false,
+      'accounts.disable'
     );
 
     await act(async () => {
@@ -15457,8 +15467,13 @@ describe('AccountsPage replacement flows', () => {
     });
     await flushPromises();
 
-    expect(mocks.consumeResetCredit).toHaveBeenCalledTimes(1);
-    expect(mocks.resetQuota).toHaveBeenCalledWith('auth-1', expect.anything());
+    const resetScope = expect.objectContaining({ auditButton: 'accounts.reset_codex' });
+    expect(mocks.consumeResetCredit).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.any(Function),
+      resetScope
+    );
+    expect(mocks.resetQuota).toHaveBeenCalledWith('auth-1', resetScope);
     const committed = applyCodexQuotaCommits();
     expect(committed['codex.json::auth-1'].status).toBe('success');
     expect(committed['codex.json::auth-1'].rateLimitResetCreditsAvailableCount).toBe(0);
@@ -17746,7 +17761,8 @@ describe('AccountsPage replacement flows', () => {
 
       expect(mocks.batchPatchFields).toHaveBeenCalledWith(
         [getAuthFilePatchTarget(targetFile)],
-        { priority: 88 }
+        { priority: 88 },
+        'accounts.priority'
       );
       expect(
         renderer.root.findAllByProps({ 'data-account-priority-input': targetSelectionKey }).length
@@ -18471,7 +18487,8 @@ describe('AccountsPage replacement flows', () => {
 
       expect(mocks.batchPatchFields).toHaveBeenCalledWith(
         [getAuthFilePatchTarget(fileWithoutNote)],
-        { note: '研发VIP专席' }
+        { note: '研发VIP专席' },
+        'accounts.note'
       );
       expect(
         renderer.root.findAllByProps({ 'data-account-note-input': targetKey }).length

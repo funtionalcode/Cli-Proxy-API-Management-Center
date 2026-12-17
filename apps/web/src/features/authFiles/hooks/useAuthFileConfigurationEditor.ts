@@ -368,7 +368,7 @@ export function useAuthFileConfigurationEditor(
           patchTarget,
           state.draft.geminiFileName!.trim(),
           patch,
-          requestScope
+          requestScope && { ...requestScope, auditButton: 'accounts.rename' }
         );
         if (!isCurrentTarget()) return;
         setScopedState(null);
@@ -391,6 +391,7 @@ export function useAuthFileConfigurationEditor(
         (patch.email !== undefined ||
           patch.secure_1psid !== undefined ||
           patch.secure_1psidts !== undefined);
+      const saveScope = requestScope && { ...requestScope, auditButton: 'accounts.save_config' };
       if (
         geminiCredentialEdit ||
         (patch['excluded-models'] !== undefined && hasLegacyExcludedModelsAlias(recordSnapshot))
@@ -399,13 +400,13 @@ export function useAuthFileConfigurationEditor(
         // They also remove legacy excluded-model keys instead of leaving null
         // metadata that can shadow the canonical list. The helper verifies both
         // the current identity and the source content hash before writing.
-        if (requestScope) {
+        if (saveScope) {
           await authFilesApi.patchFieldsForAuthIndexes(
             resolution.target.name,
             [patchTarget],
             sourceIdentities,
             patch,
-            requestScope
+            saveScope
           );
         } else {
           await authFilesApi.patchFieldsForAuthIndexes(
@@ -416,12 +417,12 @@ export function useAuthFileConfigurationEditor(
           );
         }
       } else {
-        if (requestScope) {
+        if (saveScope) {
           await authFilesApi.patchFieldsWithPluginSourceFallback(
             patchTarget,
             patch,
             sourceIdentities,
-            requestScope
+            saveScope
           );
         } else {
           await authFilesApi.patchFieldsWithPluginSourceFallback(
@@ -449,8 +450,8 @@ export function useAuthFileConfigurationEditor(
       let nextRecordIndex = state.recordIndex;
       let sourceRefreshWarning = '';
       try {
-        const refreshedRawText = requestScope
-          ? await authFilesApi.downloadText(fileName, requestScope)
+        const refreshedRawText = saveScope
+          ? await authFilesApi.downloadText(fileName, saveScope)
           : await authFilesApi.downloadText(fileName);
         if (!isCurrentTarget()) return;
         const refreshed = parseAuthFileConfigurationSource(

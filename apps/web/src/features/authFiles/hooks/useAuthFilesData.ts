@@ -113,10 +113,15 @@ export type UseAuthFilesDataResult = {
   invertVisibleSelection: (visibleFiles: AuthFileItem[]) => void;
   deselectAll: () => void;
   batchDownload: (names: string[]) => Promise<void>;
-  batchSetStatus: (targets: AuthFilePatchTarget[], enabled: boolean) => Promise<void>;
+  batchSetStatus: (
+    targets: AuthFilePatchTarget[],
+    enabled: boolean,
+    auditButton?: AuthFilesApiRequestScope['auditButton']
+  ) => Promise<void>;
   batchPatchFields: (
     targets: AuthFilePatchTarget[],
-    fields: AuthFileFieldsPatch
+    fields: AuthFileFieldsPatch,
+    auditButton?: AuthFilesApiRequestScope['auditButton']
   ) => Promise<AuthFilesBatchPatchResult | null>;
   batchDelete: (targets: AuthFileItem[], options?: AuthFilesBatchDeleteOptions) => void;
   reconcileAuthFileSource: (physicalName: string) => Promise<void>;
@@ -1431,7 +1436,9 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
   const handleDownload = useCallback(
     async (name: string) => {
       try {
-        const scopedRequestConfig = requestScope ? createScopedApiRequestConfig(requestScope) : {};
+        const scopedRequestConfig = requestScope
+          ? createScopedApiRequestConfig({ ...requestScope, auditButton: 'accounts.download' })
+          : { cpampAuditButton: 'accounts.download' };
         const response = await apiClient.getRaw(
           `/auth-files/download?name=${encodeURIComponent(name)}`,
           { ...scopedRequestConfig, responseType: 'blob' }
@@ -1500,7 +1507,7 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
           await authFilesApi.requestCredentialRefresh(
             currentTarget,
             sourceIdentities,
-            requestScope
+            { ...requestScope, auditButton: 'accounts.refresh_token' }
           );
         } else {
           await authFilesApi.requestCredentialRefresh(currentTarget, sourceIdentities);
@@ -1606,7 +1613,11 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
   );
 
   const batchSetStatus = useCallback(
-    async (targets: AuthFilePatchTarget[], enabled: boolean) => {
+    async (
+      targets: AuthFilePatchTarget[],
+      enabled: boolean,
+      auditButton?: AuthFilesApiRequestScope['auditButton']
+    ) => {
       const generation = authFilesOperationGenerationRef.current;
       const filesRevision = filesRevisionRef.current;
       if (batchStatusPendingRef.current !== null) return;
@@ -1614,6 +1625,8 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
       const normalizedTargets = normalizeBatchPatchTargets(targets, getPatchTargetIdentityKey);
       if (normalizedTargets.length === 0) return;
       const nextDisabled = !enabled;
+      const mutationScope =
+        requestScope && auditButton ? { ...requestScope, auditButton } : requestScope;
       const lockedKeys = new Set<string>();
       normalizedTargets.forEach((target) => {
         getAuthFileStatusMutationLockKeys(files, target).forEach((key) => lockedKeys.add(key));
@@ -1789,7 +1802,7 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
                   nextDisabled,
                   targetChangedError,
                   allowSharedSourceMutation,
-                  requestScope,
+                  mutationScope,
                   readFreshMutationSnapshot
                 );
                 outcomes.push({ entry, result: { status: 'fulfilled', value } });
@@ -1956,7 +1969,8 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
   const batchPatchFields = useCallback(
     async (
       targets: AuthFilePatchTarget[],
-      fields: AuthFileFieldsPatch
+      fields: AuthFileFieldsPatch,
+      auditButton?: AuthFilesApiRequestScope['auditButton']
     ): Promise<AuthFilesBatchPatchResult | null> => {
       const generation = authFilesOperationGenerationRef.current;
       const filesRevision = filesRevisionRef.current;
@@ -2035,15 +2049,17 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
           });
         });
 
+        const mutationScope =
+          requestScope && auditButton ? { ...requestScope, auditButton } : requestScope;
         const results = await Promise.allSettled(
           executableGroups.map((group) => {
             if (group.sourceIdentities.length === 1) {
-              return requestScope
+              return mutationScope
                 ? authFilesApi.patchFieldsWithPluginSourceFallback(
                     group.targets[0],
                     fields,
                     group.sourceIdentities,
-                    requestScope
+                    mutationScope
                   )
                 : authFilesApi.patchFieldsWithPluginSourceFallback(
                     group.targets[0],
@@ -2051,13 +2067,13 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
                     group.sourceIdentities
                   );
             }
-            return requestScope
+            return mutationScope
               ? authFilesApi.patchFieldsForAuthIndexes(
                   group.name,
                   group.targets,
                   group.sourceIdentities,
                   fields,
-                  requestScope
+                  mutationScope
                 )
               : authFilesApi.patchFieldsForAuthIndexes(
                   group.name,
@@ -2147,8 +2163,11 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
       for (const name of uniqueNames) {
         try {
           const scopedRequestConfig = requestScope
-            ? createScopedApiRequestConfig(requestScope)
-            : {};
+            ? createScopedApiRequestConfig({
+                ...requestScope,
+                auditButton: 'accounts.batch_download',
+              })
+            : { cpampAuditButton: 'accounts.batch_download' };
           const response = await apiClient.getRaw(
             `/auth-files/download?name=${encodeURIComponent(name)}`,
             { ...scopedRequestConfig, responseType: 'blob' }
@@ -2179,7 +2198,10 @@ export function useAuthFilesData(options: UseAuthFilesDataOptions = {}): UseAuth
   const batchDelete = useCallback(
     (targets: AuthFileItem[], options?: AuthFilesBatchDeleteOptions) => {
       const confirmationConnectionFingerprint = connectionFingerprint;
-      const confirmationRequestScope = requestScope;
+      const confirmationRequestScope = requestScope && {
+        ...requestScope,
+        auditButton: 'accounts.batch_delete',
+      };
       const confirmationGeneration = authFilesOperationGenerationRef.current;
       const uniqueNames = Array.from(
         new Set(targets.map(readAuthFileStatusPhysicalName).filter(Boolean))

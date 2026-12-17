@@ -3,6 +3,7 @@ import { parse as parseYaml, parseDocument } from 'yaml';
 import {
   advanceDemoCredentialRefresh,
   getDemoApiCallResult,
+  getDemoAuditLogsResponse,
   getDemoAuthFiles,
   getDemoConfigYaml,
   getDemoErrorLogsResponse,
@@ -625,6 +626,9 @@ export async function handleDemoApiRequest<T = unknown>(
 
   if (pathname === '/logs') {
     return (method === 'delete' ? ok : getDemoLogsResponse()) as T;
+  }
+  if (method === 'get' && pathname === '/observability/logs/audit') {
+    return getDemoAuditLogsResponse(params) as T;
   }
   if (pathname === '/request-error-logs') return getDemoErrorLogsResponse() as T;
 

@@ -7370,6 +7370,80 @@ export const getDemoLogsResponse = () => {
   };
 };
 
+export const getDemoAuditLogsResponse = (params: URLSearchParams) => {
+  const epoch = Math.floor(getDemoEvidenceEpochMs() / 1000);
+  const page = Number(params.get('page')) || 1;
+  const pageSize = Number(params.get('page_size')) || 10;
+  const query = params.get('q')?.trim().toLowerCase();
+  const method = params.get('method');
+  const result = params.get('result');
+  const from = Number(params.get('from'));
+  const to = Number(params.get('to'));
+  const matches = [
+    {
+      id: 4,
+      timestamp: epoch - 80,
+      action: 'credential',
+      button: 'accounts.disable',
+      method: 'PATCH',
+      route: '/v0/management/auth-files/status',
+      clientIp: '192.0.2.12',
+      status: 200,
+      durationMs: 19,
+    },
+    {
+      id: 3,
+      timestamp: epoch - 340,
+      action: 'auth_denied',
+      method: 'GET',
+      route: '/v8/management/config',
+      clientIp: '198.51.100.23',
+      status: 401,
+      durationMs: 2,
+    },
+    {
+      id: 2,
+      timestamp: epoch - 900,
+      action: 'config',
+      button: 'logs.save_policy',
+      method: 'PATCH',
+      route: '/v8/management/config/*path',
+      clientIp: '192.0.2.12',
+      status: 200,
+      durationMs: 37,
+    },
+    {
+      id: 1,
+      timestamp: epoch - 3600,
+      action: 'plugin',
+      button: 'plugins.delete',
+      method: 'DELETE',
+      route: '/v8/management/plugins/:id',
+      clientIp: '192.0.2.12',
+      status: 404,
+      durationMs: 8,
+    },
+  ].filter((item) => {
+    if (method && item.method !== method) return false;
+    if (item.timestamp < from || (to && item.timestamp > to)) return false;
+    const success = item.status >= 200 && item.status < 400;
+    if (result && result !== (success ? 'success' : 'failure')) return false;
+    return (
+      !query ||
+      [item.action, item.button ?? '', item.route, item.clientIp].some((field) =>
+        field.toLowerCase().includes(query)
+      )
+    );
+  });
+  return {
+    items: matches.slice((page - 1) * pageSize, page * pageSize),
+    page,
+    pageSize,
+    total: matches.length,
+    totalPages: Math.ceil(matches.length / pageSize),
+  };
+};
+
 export const getDemoErrorLogsResponse = () => ({
   files: [
     {

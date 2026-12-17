@@ -2,7 +2,7 @@
  * AI 提供商相关 API
  */
 
-import { apiClient } from './client';
+import { apiClient, type ScopedApiRequestConfig } from './client';
 import { hasOpenAIKeyEntryConfiguration } from '@/utils/openAIKeyEntries';
 import { configApi } from './config';
 import {
@@ -570,14 +570,32 @@ const enqueueProviderSectionWrite = <T>(section: string, task: () => Promise<T>)
   return run;
 };
 
+type ProviderButton =
+  | 'enable'
+  | 'disable'
+  | 'health_apply'
+  | 'priority'
+  | 'websocket_on'
+  | 'websocket_off'
+  | 'cloak_on'
+  | 'cloak_off'
+  | 'cooling_policy';
+
 const mutateLatestProviderList = async (
   section: string,
+  button: ProviderButton | undefined,
   mutate: (latestItems: unknown[]) => unknown[]
 ) =>
   enqueueProviderSectionWrite(section, async () => {
     const rawConfig = await apiClient.get('/config');
     const latestItems = getRawSectionList(rawConfig, section);
-    await apiClient.put(`/${section}`, mutate(latestItems));
+    const payload = mutate(latestItems);
+    if (button) {
+      const config: ScopedApiRequestConfig = { cpampAuditButton: `ai_providers.${button}` };
+      await apiClient.put(`/${section}`, payload, config);
+    } else {
+      await apiClient.put(`/${section}`, payload);
+    }
   });
 
 const matchesProviderConfig = (
@@ -987,14 +1005,14 @@ export const providersApi = {
     ),
 
   createGeminiKey: (config: GeminiKeyConfig) =>
-    mutateLatestProviderList('gemini-api-key', (latestItems) =>
+    mutateLatestProviderList('gemini-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeGeminiKey(config), (raw, payload) =>
         mergeProviderKeyPayload(raw, payload, GEMINI_KEY_FIELDS)
       )
     ),
 
-  updateGeminiKey: (original: GeminiKeyConfig, value: GeminiKeyConfig) =>
-    mutateLatestProviderList('gemini-api-key', (latestItems) =>
+  updateGeminiKey: (original: GeminiKeyConfig, value: GeminiKeyConfig, button?: ProviderButton) =>
+    mutateLatestProviderList('gemini-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1025,14 +1043,18 @@ export const providersApi = {
     ),
 
   createInteractionsKey: (config: GeminiKeyConfig) =>
-    mutateLatestProviderList('interactions-api-key', (latestItems) =>
+    mutateLatestProviderList('interactions-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeGeminiKey(config), (raw, payload) =>
         mergeProviderKeyPayload(raw, payload, GEMINI_KEY_FIELDS)
       )
     ),
 
-  updateInteractionsKey: (original: GeminiKeyConfig, value: GeminiKeyConfig) =>
-    mutateLatestProviderList('interactions-api-key', (latestItems) =>
+  updateInteractionsKey: (
+    original: GeminiKeyConfig,
+    value: GeminiKeyConfig,
+    button?: ProviderButton
+  ) =>
+    mutateLatestProviderList('interactions-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1065,14 +1087,18 @@ export const providersApi = {
     ),
 
   createCodexConfig: (config: ProviderKeyConfig) =>
-    mutateLatestProviderList('codex-api-key', (latestItems) =>
+    mutateLatestProviderList('codex-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeProviderKey(config), (raw, payload) =>
         mergeProviderKeyPayload(raw, payload, CODEX_KEY_FIELDS)
       )
     ),
 
-  updateCodexConfig: (original: ProviderKeyConfig, value: ProviderKeyConfig) =>
-    mutateLatestProviderList('codex-api-key', (latestItems) =>
+  updateCodexConfig: (
+    original: ProviderKeyConfig,
+    value: ProviderKeyConfig,
+    button?: ProviderButton
+  ) =>
+    mutateLatestProviderList('codex-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1105,14 +1131,18 @@ export const providersApi = {
     ),
 
   createXAIConfig: (config: ProviderKeyConfig) =>
-    mutateLatestProviderList('xai-api-key', (latestItems) =>
+    mutateLatestProviderList('xai-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeProviderKey(config), (raw, payload) =>
         mergeProviderKeyPayload(raw, payload, XAI_KEY_FIELDS)
       )
     ),
 
-  updateXAIConfig: (original: ProviderKeyConfig, value: ProviderKeyConfig) =>
-    mutateLatestProviderList('xai-api-key', (latestItems) =>
+  updateXAIConfig: (
+    original: ProviderKeyConfig,
+    value: ProviderKeyConfig,
+    button?: ProviderButton
+  ) =>
+    mutateLatestProviderList('xai-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1148,16 +1178,20 @@ export const providersApi = {
 
   createMetaConfig: (config: ProviderKeyConfig) => {
     assertValidMetaProviderConfig(config);
-    return mutateLatestProviderList('meta-api-key', (latestItems) =>
+    return mutateLatestProviderList('meta-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeMetaProviderKey(config), (raw, payload) =>
         mergeMetaProviderKeyPayload(raw, payload)
       )
     );
   },
 
-  updateMetaConfig: (original: ProviderKeyConfig, value: ProviderKeyConfig) => {
+  updateMetaConfig: (
+    original: ProviderKeyConfig,
+    value: ProviderKeyConfig,
+    button?: ProviderButton
+  ) => {
     assertValidMetaProviderConfig(value);
-    return mutateLatestProviderList('meta-api-key', (latestItems) =>
+    return mutateLatestProviderList('meta-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1191,14 +1225,18 @@ export const providersApi = {
     ),
 
   createClaudeConfig: (config: ProviderKeyConfig) =>
-    mutateLatestProviderList('claude-api-key', (latestItems) =>
+    mutateLatestProviderList('claude-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeProviderKey(config), (raw, payload) =>
         mergeProviderKeyPayload(raw, payload, CLAUDE_KEY_FIELDS)
       )
     ),
 
-  updateClaudeConfig: (original: ProviderKeyConfig, value: ProviderKeyConfig) =>
-    mutateLatestProviderList('claude-api-key', (latestItems) =>
+  updateClaudeConfig: (
+    original: ProviderKeyConfig,
+    value: ProviderKeyConfig,
+    button?: ProviderButton
+  ) =>
+    mutateLatestProviderList('claude-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1231,14 +1269,18 @@ export const providersApi = {
     ),
 
   createVertexConfig: (config: ProviderKeyConfig) =>
-    mutateLatestProviderList('vertex-api-key', (latestItems) =>
+    mutateLatestProviderList('vertex-api-key', undefined, (latestItems) =>
       appendLatestProviderRecord(latestItems, serializeVertexKey(config), (raw, payload) =>
         mergeProviderKeyPayload(raw, payload, VERTEX_KEY_FIELDS)
       )
     ),
 
-  updateVertexConfig: (original: ProviderKeyConfig, value: ProviderKeyConfig) =>
-    mutateLatestProviderList('vertex-api-key', (latestItems) =>
+  updateVertexConfig: (
+    original: ProviderKeyConfig,
+    value: ProviderKeyConfig,
+    button?: ProviderButton
+  ) =>
+    mutateLatestProviderList('vertex-api-key', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record) => matchesProviderConfig(record, original),
@@ -1272,7 +1314,7 @@ export const providersApi = {
     ),
 
   createOpenAIProvider: (provider: OpenAIProviderConfig) =>
-    mutateLatestProviderList('openai-compatibility', (latestItems) =>
+    mutateLatestProviderList('openai-compatibility', undefined, (latestItems) =>
       appendLatestProviderRecord(
         latestItems,
         serializeOpenAIProvider(provider),
@@ -1283,9 +1325,10 @@ export const providersApi = {
   updateOpenAIProvider: (
     originalName: string,
     originalIndex: number,
-    value: OpenAIProviderConfig
+    value: OpenAIProviderConfig,
+    button?: ProviderButton
   ) =>
-    mutateLatestProviderList('openai-compatibility', (latestItems) =>
+    mutateLatestProviderList('openai-compatibility', button, (latestItems) =>
       replaceLatestProviderRecord(
         latestItems,
         (record, index) =>

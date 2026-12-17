@@ -177,7 +177,7 @@ describe('ClaudeEditDrawer fingerprint save verification', () => {
         url: 'https://gateway.example.com/v1/messages',
         header: expect.objectContaining({ Authorization: 'Bearer key' }),
       }),
-      { timeout: 30_000 }
+      { timeout: 30_000, cpampAuditButton: 'ai_providers.test' }
     );
   });
 

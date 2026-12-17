@@ -100,6 +100,9 @@ CPA / CLIProxyAPI 可以在 `:8317` 直接托管官方 Management Center，也�
 
 - 管理 CPA Provider 配置，包括 Gemini、Codex、Claude、Vertex、xAI、Devin、Muse / Meta 和 OpenAI-compatible Provider。
 - 维护认证文件、OAuth 登录、API Key、模型别名、优先级、插件、日志和系统配置。Muse / Meta 的 Device Flow 凭证与 `meta-api-key` 推理 Provider 分离管理。
+- 在 **日志查看 → 审计日志** 查询 CPA 的管理操作、敏感下载和鉴权失败。可按按钮名称、来源 IP、接口路径、请求方法、结果和时间筛选。需要支持审计接口的 CLIProxyAPIPlus，完整模式还需同步升级 Manager Server。
+- 功能按钮列显示面板入口，例如 **凭证管理 → 批量禁用**。一次操作发出多条请求时，每条请求分别记录结果。按钮标识由客户端提供，仅用于定位入口；未识别的入口显示为 API 调用。请求方法、路由模板和状态码由 CPA 记录。
+- 审计默认保留最近 10,000 条，独立于普通日志开关和清空操作。记录的是 CPA 接收到的来源 IP，经过代理时可能显示代理地址。使用共享管理密钥时，不能据此识别具体管理员。
 - 导入官方 Sub2API OpenAI OAuth 导出，并把多账号拆分为独立的 CPA Codex 认证文件。
 
 ### 请求监控与失败诊断

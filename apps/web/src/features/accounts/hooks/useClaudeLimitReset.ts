@@ -144,15 +144,11 @@ export function useClaudeLimitReset(options: ClaudeLimitResetOptions) {
             finish();
             return;
           }
+          const resetScope = { ...options.requestScope, auditButton: 'accounts.reset_claude' };
           let result: Awaited<ReturnType<typeof consumeClaudeLimitReset>> | null = null;
           let requestError: string | null = null;
           try {
-            result = await consumeClaudeLimitReset(
-              row.raw,
-              organizationId,
-              grant.id,
-              options.requestScope
-            );
+            result = await consumeClaudeLimitReset(row.raw, organizationId, grant.id, resetScope);
           } catch (error) {
             requestError = error instanceof Error ? error.message : t('common.unknown_error');
           }
@@ -197,7 +193,7 @@ export function useClaudeLimitReset(options: ClaudeLimitResetOptions) {
             quotaIsCurrent()
           ) {
             try {
-              await authFilesApi.resetQuota(authIndex, options.requestScope);
+              await authFilesApi.resetQuota(authIndex, resetScope);
               if (isCurrent()) await latest.current.onGatewayReset();
             } catch (error) {
               gatewaySyncFailed = true;

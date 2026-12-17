@@ -31,6 +31,8 @@ import { apiClient, createScopedApiRequestConfig } from './client';
 type RequestConfig = {
   baseURL?: string;
   url?: string;
+  method?: string;
+  data?: unknown;
   headers: Record<string, string>;
   cpampScopedRequest?: true;
 };
@@ -86,6 +88,42 @@ describe('ApiClient request scoping', () => {
       baseURL: 'http://new-cpa.local:8317/v0/management',
       headers: { Authorization: 'Bearer new-cpa-key' },
     });
+  });
+
+  it('distinguishes single and batch buttons even for the same credential request', () => {
+    const request = {
+      url: '/auth-files/status',
+      method: 'patch',
+      data: { name: 'private.json', disabled: true },
+    };
+    const batch = createScopedApiRequestConfig({
+      apiBase: 'http://old-cpa.local:8317',
+      managementKey: 'old-cpa-key',
+      auditButton: 'accounts.batch_disable',
+    }) as RequestConfig;
+    const header = 'X-CPAMP-Audit-Button';
+    expect(applyRequestInterceptor({ ...request, ...batch }).headers[header]).toBe(
+      'accounts.batch_disable'
+    );
+    expect(applyRequestInterceptor({ ...request, headers: {} }).headers[header]).toBe(
+      'accounts.disable'
+    );
+  });
+
+  it('does not mark background reads as user clicks or expose request values', () => {
+    const button = (url: string, method: string, data?: unknown) =>
+      applyRequestInterceptor({ url, method, data, headers: {} }).headers['X-CPAMP-Audit-Button'];
+    expect(button('/auth-files/download?name=secret', 'get')).toBeUndefined();
+    expect(button('/observability/logs/audit', 'get')).toBeUndefined();
+    expect(button('/plugins/private-id/enabled', 'patch', { enabled: true })).toBe('plugins.enable');
+    expect(button('/config/observability/logs', 'patch', { name: 'secret' })).toBe('logs.save_policy');
+    expect(button('/api-call', 'post', { url: 'private-url' })).toBeUndefined();
+    expect(button('/proxy-gateway/test', 'post', { proxy_url_source: 'private-url' })).toBe(
+      'proxy_gateway.test_source'
+    );
+    expect(button('/proxy-gateway/test', 'post', { gateway: true })).toBe(
+      'proxy_gateway.test_gateway'
+    );
   });
 
   it('does not let a stale scoped 401 log out the current connection', async () => {

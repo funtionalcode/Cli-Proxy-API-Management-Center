@@ -1459,10 +1459,66 @@ func TestServerCompatProxyRoutes(t *testing.T) {
 	}
 }
 
+func TestServerCompatManagementAuditButton(t *testing.T) {
+	const header = "X-CPAMP-Audit-Button"
+	cpa := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer management-key" {
+			t.Error("expected saved CPA management key")
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/v0/management/auth-files" {
+			_, _ = io.WriteString(w, `[{"id":"example.json","name":"example.json","auth_index":"auth-1"}]`)
+			return
+		}
+		_, _ = io.WriteString(w, r.Header.Get(header))
+	}))
+	defer cpa.Close()
+	handler, _ := newCompatHandler(t, testutil.NewConfig(t), &store.Setup{
+		CPAUpstreamURL: cpa.URL, ManagementKey: "management-key", Queue: "usage", PopSide: "right",
+	})
+
+	for _, tc := range []struct{ path, body, button string }{
+		{"/v0/management/auth-files/status", `{"name":"example.json","disabled":true}`, "accounts.disable"},
+		{"/v8/management/config/observability/logs", `{"request-log":true}`, "logs.save_policy"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			preflight := httptest.NewRequest(http.MethodOptions, tc.path, nil)
+			preflight.Header.Set("Origin", "https://panel.example.com")
+			preflight.Header.Set("Access-Control-Request-Method", http.MethodPatch)
+			preflight.Header.Set("Access-Control-Request-Headers", "authorization,content-type,x-cpamp-audit-button")
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, preflight)
+			testutil.RequireStatus(t, rr, http.StatusNoContent)
+			if !strings.Contains(rr.Header().Get("Access-Control-Allow-Headers"), header) {
+				t.Fatalf("missing %s in preflight", header)
+			}
+			for _, key := range []string{"", testutil.AdminKey} {
+				req := httptest.NewRequest(http.MethodPatch, tc.path, strings.NewReader(tc.body))
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set(header, tc.button)
+				if key != "" {
+					req.Header.Set("Authorization", "Bearer "+key)
+				}
+				rr := httptest.NewRecorder()
+				handler.ServeHTTP(rr, req)
+				if key == "" {
+					testutil.RequireStatus(t, rr, http.StatusUnauthorized)
+					continue
+				}
+				testutil.RequireStatus(t, rr, http.StatusOK)
+				if rr.Body.String() != tc.button {
+					t.Fatalf("upstream received %q, want %q", rr.Body.String(), tc.button)
+				}
+			}
+		})
+	}
+}
+
 func TestServerCompatV8ReadOnlyManagementProxy(t *testing.T) {
 	cpa := testutil.NewCPAMock(t)
 	setup := &store.Setup{CPAUpstreamURL: cpa.URL(), ManagementKey: "management-key", Queue: "usage", PopSide: "right"}
 	handler, _ := newCompatHandler(t, testutil.NewConfig(t), setup)
+	const auditPath = "/v8/management/observability/logs/audit"
+	const auditQuery = "page=2&page_size=20&q=auth%2Ffiles&result=failure&method=PATCH&from=1767139200&to=1767225600"
 
 	for _, tc := range []struct {
 		target string
@@ -1473,6 +1529,7 @@ func TestServerCompatV8ReadOnlyManagementProxy(t *testing.T) {
 		{target: "/v8/management/config/api-keys/claude", path: "/v8/management/config/api-keys/claude"},
 		{target: "/v8/management/observability/logs/requests?new_api_user_id=42", path: "/v8/management/observability/logs/requests", query: "new_api_user_id=42"},
 		{target: "/v8/management/observability/logs/requests/file/model-request-a.log?new_api_user_id=42", path: "/v8/management/observability/logs/requests/file/model-request-a.log", query: "new_api_user_id=42"},
+		{target: auditPath + "?" + auditQuery, path: auditPath, query: auditQuery},
 	} {
 		rr := testutil.Request(t, handler, http.MethodGet, tc.target, "", testutil.AdminKey)
 		testutil.RequireStatus(t, rr, http.StatusOK)
@@ -1496,6 +1553,10 @@ func TestServerCompatV8ReadOnlyManagementProxy(t *testing.T) {
 		{name: "user logs unauthorized", method: http.MethodGet, target: "/v8/management/observability/logs/requests?new_api_user_id=42", key: "management-key", want: http.StatusUnauthorized},
 		{name: "user logs mutation", method: http.MethodDelete, target: "/v8/management/observability/logs/requests/file/model-request-a.log?new_api_user_id=42", key: testutil.AdminKey, want: http.StatusMethodNotAllowed},
 		{name: "other request log routes remain private", method: http.MethodGet, target: "/v8/management/observability/logs/requests/unscoped-request", key: testutil.AdminKey, want: http.StatusNotFound},
+		{name: "audit requires admin key", method: http.MethodGet, target: auditPath, key: "management-key", want: http.StatusUnauthorized},
+		{name: "audit is read only", method: http.MethodDelete, target: auditPath, key: testutil.AdminKey, want: http.StatusMethodNotAllowed},
+		{name: "audit subpaths remain private", method: http.MethodGet, target: auditPath + "/export", key: testutil.AdminKey, want: http.StatusNotFound},
+		{name: "audit encoded path", method: http.MethodGet, target: "/v8/management/observability/logs%2Faudit", key: testutil.AdminKey, want: http.StatusNotFound},
 		{name: "wrong admin key", method: http.MethodGet, target: "/v8/management/config/api-keys", key: "wrong-key", want: http.StatusUnauthorized},
 		{name: "CPA management key", method: http.MethodGet, target: "/v8/management/config/api-keys", key: "management-key", want: http.StatusUnauthorized},
 		{name: "put", method: http.MethodPut, target: "/v8/management/config/api-keys", key: testutil.AdminKey, want: http.StatusMethodNotAllowed},

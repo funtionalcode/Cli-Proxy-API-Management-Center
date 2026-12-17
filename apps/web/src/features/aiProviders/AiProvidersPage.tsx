@@ -354,7 +354,8 @@ export function AiProvidersPage() {
   };
 
   const applyProviderEnabledActions = async (
-    actions: Map<string, ProviderHealthCheckApplyAction>
+    actions: Map<string, ProviderHealthCheckApplyAction>,
+    button: 'health_apply' | 'enable' | 'disable' = 'health_apply'
   ) => {
     if (actions.size === 0) return;
     if (configMutationLockRef.current.isLocked()) return;
@@ -550,7 +551,9 @@ export function AiProvidersPage() {
       if (changed.gemini) {
         nextGemini.forEach((item, index) => {
           if (item !== previous.gemini[index]) {
-            mutations.push(() => providersApi.updateGeminiKey(previous.gemini[index], item));
+            mutations.push(() =>
+              providersApi.updateGeminiKey(previous.gemini[index], item, button)
+            );
           }
         });
       }
@@ -558,7 +561,7 @@ export function AiProvidersPage() {
         nextInteractions.forEach((item, index) => {
           if (item !== previous.interactions[index]) {
             mutations.push(() =>
-              providersApi.updateInteractionsKey(previous.interactions[index], item)
+              providersApi.updateInteractionsKey(previous.interactions[index], item, button)
             );
           }
         });
@@ -566,35 +569,41 @@ export function AiProvidersPage() {
       if (changed.codex) {
         nextCodex.forEach((item, index) => {
           if (item !== previous.codex[index]) {
-            mutations.push(() => providersApi.updateCodexConfig(previous.codex[index], item));
+            mutations.push(() =>
+              providersApi.updateCodexConfig(previous.codex[index], item, button)
+            );
           }
         });
       }
       if (changed.xai) {
         nextXAI.forEach((item, index) => {
           if (item !== previous.xai[index]) {
-            mutations.push(() => providersApi.updateXAIConfig(previous.xai[index], item));
+            mutations.push(() => providersApi.updateXAIConfig(previous.xai[index], item, button));
           }
         });
       }
       if (changed.meta) {
         nextMeta.forEach((item, index) => {
           if (item !== previous.meta[index]) {
-            mutations.push(() => providersApi.updateMetaConfig(previous.meta[index], item));
+            mutations.push(() => providersApi.updateMetaConfig(previous.meta[index], item, button));
           }
         });
       }
       if (changed.claude) {
         nextClaude.forEach((item, index) => {
           if (item !== previous.claude[index]) {
-            mutations.push(() => providersApi.updateClaudeConfig(previous.claude[index], item));
+            mutations.push(() =>
+              providersApi.updateClaudeConfig(previous.claude[index], item, button)
+            );
           }
         });
       }
       if (changed.vertex) {
         nextVertex.forEach((item, index) => {
           if (item !== previous.vertex[index]) {
-            mutations.push(() => providersApi.updateVertexConfig(previous.vertex[index], item));
+            mutations.push(() =>
+              providersApi.updateVertexConfig(previous.vertex[index], item, button)
+            );
           }
         });
       }
@@ -602,7 +611,7 @@ export function AiProvidersPage() {
         nextOpenai.forEach((item, index) => {
           if (item !== previous.openai[index]) {
             mutations.push(() =>
-              providersApi.updateOpenAIProvider(previous.openai[index].name, index, item)
+              providersApi.updateOpenAIProvider(previous.openai[index].name, index, item, button)
             );
           }
         });
@@ -623,7 +632,8 @@ export function AiProvidersPage() {
   };
 
   const setHealthCheckProviderEnabled = async (providerKey: string, enabled: boolean) => {
-    await applyProviderEnabledActions(new Map([[providerKey, enabled ? 'enable' : 'disable']]));
+    const action = enabled ? 'enable' : 'disable';
+    await applyProviderEnabledActions(new Map([[providerKey, action]]), action);
   };
 
   // 启停（key-based providers 走 excludedModels 规则）
@@ -632,6 +642,7 @@ export function AiProvidersPage() {
     index: number,
     enabled: boolean
   ) => {
+    const button = enabled ? 'enable' : 'disable';
     if (provider === 'gemini' || provider === 'interactions') {
       const source = provider === 'gemini' ? geminiKeys : interactionsKeys;
       const current = source[index];
@@ -659,9 +670,9 @@ export function AiProvidersPage() {
 
       try {
         if (provider === 'gemini') {
-          await providersApi.updateGeminiKey(current, nextItem);
+          await providersApi.updateGeminiKey(current, nextItem, button);
         } else {
-          await providersApi.updateInteractionsKey(current, nextItem);
+          await providersApi.updateInteractionsKey(current, nextItem, button);
         }
         await loadConfigs();
         showNotification(
@@ -733,15 +744,15 @@ export function AiProvidersPage() {
 
     try {
       if (provider === 'codex') {
-        await providersApi.updateCodexConfig(current, nextItem);
+        await providersApi.updateCodexConfig(current, nextItem, button);
       } else if (provider === 'xai') {
-        await providersApi.updateXAIConfig(current, nextItem);
+        await providersApi.updateXAIConfig(current, nextItem, button);
       } else if (provider === 'meta') {
-        await providersApi.updateMetaConfig(current, nextItem);
+        await providersApi.updateMetaConfig(current, nextItem, button);
       } else if (provider === 'claude') {
-        await providersApi.updateClaudeConfig(current, nextItem);
+        await providersApi.updateClaudeConfig(current, nextItem, button);
       } else {
-        await providersApi.updateVertexConfig(current, nextItem);
+        await providersApi.updateVertexConfig(current, nextItem, button);
       }
       await loadConfigs();
       showNotification(
@@ -793,7 +804,12 @@ export function AiProvidersPage() {
     clearCache('openai-compatibility');
 
     try {
-      await providersApi.updateOpenAIProvider(current.name, index, nextItem);
+      await providersApi.updateOpenAIProvider(
+        current.name,
+        index,
+        nextItem,
+        enabled ? 'enable' : 'disable'
+      );
       await loadConfigs();
       showNotification(
         enabled ? t('notification.config_enabled') : t('notification.config_disabled'),
@@ -815,6 +831,7 @@ export function AiProvidersPage() {
     index: number,
     enabled: boolean
   ) => {
+    const button = enabled ? 'websocket_on' : 'websocket_off';
     const source =
       provider === 'codex' ? codexConfigs : provider === 'xai' ? xaiConfigs : claudeConfigs;
     const current = source[index];
@@ -843,15 +860,15 @@ export function AiProvidersPage() {
 
     try {
       if (provider === 'codex') {
-        await providersApi.updateCodexConfig(current, nextItem);
+        await providersApi.updateCodexConfig(current, nextItem, button);
         await loadConfigs();
         showNotification(t('notification.codex_config_updated'), 'success');
       } else if (provider === 'xai') {
-        await providersApi.updateXAIConfig(current, nextItem);
+        await providersApi.updateXAIConfig(current, nextItem, button);
         await loadConfigs();
         showNotification(t('notification.xai_config_updated'), 'success');
       } else {
-        await providersApi.updateClaudeConfig(current, nextItem);
+        await providersApi.updateClaudeConfig(current, nextItem, button);
         await loadConfigs();
         showNotification(t('notification.claude_config_updated'), 'success');
       }
@@ -881,6 +898,7 @@ export function AiProvidersPage() {
     index: number,
     enabled: boolean
   ) => {
+    const button = enabled ? 'cloak_on' : 'cloak_off';
     const source = provider === 'codex' ? codexConfigs : claudeConfigs;
     const current = source[index];
     if (!current) return;
@@ -909,11 +927,11 @@ export function AiProvidersPage() {
 
     try {
       if (provider === 'codex') {
-        await providersApi.updateCodexConfig(current, nextItem);
+        await providersApi.updateCodexConfig(current, nextItem, button);
         await loadConfigs();
         showNotification(t('notification.codex_config_updated'), 'success');
       } else {
-        await providersApi.updateClaudeConfig(current, nextItem);
+        await providersApi.updateClaudeConfig(current, nextItem, button);
         await loadConfigs();
         showNotification(t('notification.claude_config_updated'), 'success');
       }
@@ -964,9 +982,9 @@ export function AiProvidersPage() {
 
       try {
         if (provider === 'gemini') {
-          await providersApi.updateGeminiKey(current, nextItem);
+          await providersApi.updateGeminiKey(current, nextItem, 'cooling_policy');
         } else {
-          await providersApi.updateInteractionsKey(current, nextItem);
+          await providersApi.updateInteractionsKey(current, nextItem, 'cooling_policy');
         }
         await loadConfigs();
         showNotification(
@@ -1011,7 +1029,7 @@ export function AiProvidersPage() {
       clearCache('openai-compatibility');
 
       try {
-        await providersApi.updateOpenAIProvider(current.name, index, nextItem);
+        await providersApi.updateOpenAIProvider(current.name, index, nextItem, 'cooling_policy');
         await loadConfigs();
         showNotification(t('notification.openai_provider_updated'), 'success');
       } catch (err: unknown) {
@@ -1070,23 +1088,23 @@ export function AiProvidersPage() {
 
     try {
       if (provider === 'codex') {
-        await providersApi.updateCodexConfig(current, nextItem);
+        await providersApi.updateCodexConfig(current, nextItem, 'cooling_policy');
         await loadConfigs();
         showNotification(t('notification.codex_config_updated'), 'success');
       } else if (provider === 'xai') {
-        await providersApi.updateXAIConfig(current, nextItem);
+        await providersApi.updateXAIConfig(current, nextItem, 'cooling_policy');
         await loadConfigs();
         showNotification(t('notification.xai_config_updated'), 'success');
       } else if (provider === 'meta') {
-        await providersApi.updateMetaConfig(current, nextItem);
+        await providersApi.updateMetaConfig(current, nextItem, 'cooling_policy');
         await loadConfigs();
         showNotification(t('notification.meta_config_updated'), 'success');
       } else if (provider === 'vertex') {
-        await providersApi.updateVertexConfig(current, nextItem);
+        await providersApi.updateVertexConfig(current, nextItem, 'cooling_policy');
         await loadConfigs();
         showNotification(t('notification.vertex_config_updated'), 'success');
       } else {
-        await providersApi.updateClaudeConfig(current, nextItem);
+        await providersApi.updateClaudeConfig(current, nextItem, 'cooling_policy');
         await loadConfigs();
         showNotification(t('notification.claude_config_updated'), 'success');
       }
@@ -1147,9 +1165,9 @@ export function AiProvidersPage() {
 
       try {
         if (row.kind === 'gemini') {
-          await providersApi.updateGeminiKey(current, { ...current, priority: nextPriority });
+          await providersApi.updateGeminiKey(current, nextList[row.originalIndex], 'priority');
         } else {
-          await providersApi.updateInteractionsKey(current, { ...current, priority: nextPriority });
+          await providersApi.updateInteractionsKey(current, nextList[row.originalIndex], 'priority');
         }
         await loadConfigs();
         showNotification(
@@ -1193,10 +1211,12 @@ export function AiProvidersPage() {
       clearCache('openai-compatibility');
 
       try {
-        await providersApi.updateOpenAIProvider(current.name, row.originalIndex, {
-          ...current,
-          priority: nextPriority,
-        });
+        await providersApi.updateOpenAIProvider(
+          current.name,
+          row.originalIndex,
+          nextList[row.originalIndex],
+          'priority'
+        );
         await loadConfigs();
         showNotification(t('notification.openai_provider_updated'), 'success');
       } catch (err: unknown) {
@@ -1254,23 +1274,23 @@ export function AiProvidersPage() {
 
     try {
       if (row.kind === 'codex') {
-        await providersApi.updateCodexConfig(current, { ...current, priority: nextPriority });
+        await providersApi.updateCodexConfig(current, nextList[row.originalIndex], 'priority');
         await loadConfigs();
         showNotification(t('notification.codex_config_updated'), 'success');
       } else if (row.kind === 'xai') {
-        await providersApi.updateXAIConfig(current, { ...current, priority: nextPriority });
+        await providersApi.updateXAIConfig(current, nextList[row.originalIndex], 'priority');
         await loadConfigs();
         showNotification(t('notification.xai_config_updated'), 'success');
       } else if (row.kind === 'meta') {
-        await providersApi.updateMetaConfig(current, { ...current, priority: nextPriority });
+        await providersApi.updateMetaConfig(current, nextList[row.originalIndex], 'priority');
         await loadConfigs();
         showNotification(t('notification.meta_config_updated'), 'success');
       } else if (row.kind === 'claude') {
-        await providersApi.updateClaudeConfig(current, { ...current, priority: nextPriority });
+        await providersApi.updateClaudeConfig(current, nextList[row.originalIndex], 'priority');
         await loadConfigs();
         showNotification(t('notification.claude_config_updated'), 'success');
       } else {
-        await providersApi.updateVertexConfig(current, { ...current, priority: nextPriority });
+        await providersApi.updateVertexConfig(current, nextList[row.originalIndex], 'priority');
         await loadConfigs();
         showNotification(t('notification.vertex_config_updated'), 'success');
       }

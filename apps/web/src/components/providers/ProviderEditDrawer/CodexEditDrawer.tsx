@@ -531,7 +531,7 @@ export function CodexEditDrawer({
             stream: false,
           }),
         },
-        { timeout: CODEX_TEST_TIMEOUT_MS }
+        { timeout: CODEX_TEST_TIMEOUT_MS, cpampAuditButton: 'ai_providers.test' }
       );
 
       if (result.statusCode < 200 || result.statusCode >= 300) {

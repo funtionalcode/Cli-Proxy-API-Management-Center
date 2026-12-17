@@ -7020,7 +7020,10 @@ export function AccountsPage() {
           setClearingCooldownKeys((prev) => new Set(prev).add(requestKey));
           let cleared = false;
           try {
-            await clearLocalCooldown(authIndex, authFilesRequestScope);
+            await clearLocalCooldown(authIndex, {
+              ...authFilesRequestScope,
+              auditButton: 'accounts.clear_cooldown',
+            });
             cleared = true;
             if (activeCredentialEvidenceScopeKeyRef.current !== scopeKey) return;
             invalidateModels(row.raw);
@@ -7328,9 +7331,10 @@ export function AccountsPage() {
           onConfirm: async () => {
             if (confirmed) return;
             confirmed = true;
+            const resetScope = { ...authFilesRequestScope, auditButton: 'accounts.reset_codex' };
             let resetResult: unknown;
             try {
-              resetResult = await consumeCodexRateLimitResetCredit(row.raw, t, authFilesRequestScope);
+              resetResult = await consumeCodexRateLimitResetCredit(row.raw, t, resetScope);
             } catch (err: unknown) {
               endResetTransaction();
               const message = err instanceof Error ? err.message : t('common.unknown_error');
@@ -7494,7 +7498,7 @@ export function AccountsPage() {
 
             if (authIndex && !wasDisabled) {
               try {
-                await authFilesApi.resetQuota(authIndex, authFilesRequestScope);
+                await authFilesApi.resetQuota(authIndex, resetScope);
                 gatewaySyncSuccess = true;
               } catch (resetErr) {
                 console.warn(
@@ -7564,7 +7568,7 @@ export function AccountsPage() {
                 credentialRecoverySuccess = recovery.recovered === true;
                 if (credentialRecoverySuccess) {
                   try {
-                    await authFilesApi.resetQuota(authIndex, authFilesRequestScope);
+                    await authFilesApi.resetQuota(authIndex, resetScope);
                     gatewaySyncSuccess = true;
                   } catch (resetErr) {
                     console.warn(
@@ -7643,14 +7647,21 @@ export function AccountsPage() {
   });
 
   const handleBatchStatus = useCallback(
-    async (enabled: boolean, targets = selectedRows) => {
-      const patchTargets = targets
+    async (enabled: boolean, targets?: AccountRow[]) => {
+      const patchTargets = (targets ?? selectedRows)
         .filter((row) => !row.runtimeOnly)
         .map((row) => getAuthFilePatchTarget(row.raw));
       if (patchTargets.length === 0) return;
       setStatusUpdating(true);
       try {
-        await batchSetStatus(patchTargets, enabled);
+        const auditButton = targets
+          ? enabled
+            ? 'accounts.enable'
+            : 'accounts.disable'
+          : enabled
+            ? 'accounts.batch_enable'
+            : 'accounts.batch_disable';
+        await batchSetStatus(patchTargets, enabled, auditButton);
         if (patchTargets.length > 1) await loadFiles();
         deselectAll();
       } finally {
@@ -7661,11 +7672,11 @@ export function AccountsPage() {
   );
 
   const patchPriorityRows = useCallback(
-    async (targets: AccountRow[], priority: number) => {
+    async (targets: AccountRow[], priority: number, auditButton = 'accounts.priority') => {
       const patchTargets = targets
         .filter((row) => !row.runtimeOnly)
         .map((row) => getAuthFilePatchTarget(row.raw));
-      return await batchPatchFields(patchTargets, { priority });
+      return await batchPatchFields(patchTargets, { priority }, auditButton);
     },
     [batchPatchFields]
   );
@@ -7743,7 +7754,7 @@ export function AccountsPage() {
       const patchTargets = targets
         .filter((row) => !row.runtimeOnly)
         .map((row) => getAuthFilePatchTarget(row.raw));
-      return await batchPatchFields(patchTargets, { note });
+      return await batchPatchFields(patchTargets, { note }, 'accounts.note');
     },
     [batchPatchFields]
   );
@@ -7815,7 +7826,7 @@ export function AccountsPage() {
       showNotification(t('accounts.priority_invalid'), 'error');
       return;
     }
-    await patchPriorityRows(selectedRows, priority);
+    await patchPriorityRows(selectedRows, priority, 'accounts.batch_priority');
     setBatchPriorityOpen(false);
     setBatchPriorityValue('');
     setIsSelectionMode(false);
@@ -7841,7 +7852,7 @@ export function AccountsPage() {
       .filter((row) => !row.runtimeOnly)
       .map((row) => getAuthFilePatchTarget(row.raw));
     if (patchTargets.length === 0) return;
-    await batchPatchFields(patchTargets, { weight });
+    await batchPatchFields(patchTargets, { weight }, 'accounts.batch_weight');
     setBatchWeightOpen(false);
     setBatchWeightValue('');
     setIsSelectionMode(false);
@@ -7856,7 +7867,11 @@ export function AccountsPage() {
         showNotification(t('accounts.no_codex_accounts_selected'), 'info');
         return;
       }
-      await batchPatchFields(patchTargets, { websockets });
+      await batchPatchFields(
+        patchTargets,
+        { websockets },
+        websockets ? 'accounts.websocket_on' : 'accounts.websocket_off'
+      );
     },
     [batchPatchFields, showNotification, t]
   );
@@ -8604,7 +8619,9 @@ export function AccountsPage() {
         label: t('accounts.restore_default_priority'),
         icon: <IconRefreshCw size={15} />,
         onClick: () => {
-          void patchPriorityRows(selectedRows, 0).then(() => setIsSelectionMode(false));
+          void patchPriorityRows(selectedRows, 0, 'accounts.restore_default_priority').then(() =>
+            setIsSelectionMode(false)
+          );
         },
         disabled: disableControls || batchFieldsUpdating,
       },

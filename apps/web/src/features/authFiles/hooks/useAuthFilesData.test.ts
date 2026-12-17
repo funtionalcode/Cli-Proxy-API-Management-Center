@@ -4847,6 +4847,7 @@ describe('useAuthFilesData batchPatchFields', () => {
   });
 
   it('patches selected auth indexes from the same file in one request', async () => {
+    const requestScope = { apiBase: 'https://scope-a.example.test', managementKey: 'scope-a-key' };
     const files = [
       {
         id: 'runtime-auth-1',
@@ -4864,7 +4865,7 @@ describe('useAuthFilesData batchPatchFields', () => {
       },
     ] as AuthFileItem[];
     mocks.list.mockResolvedValue({ files });
-    const hook = mountUseAuthFilesData();
+    const hook = mountUseAuthFilesData('scope-a', undefined, undefined, requestScope);
 
     let result: Awaited<ReturnType<ReturnType<typeof useAuthFilesData>['batchPatchFields']>> = null;
     await act(async () => {
@@ -4892,7 +4893,8 @@ describe('useAuthFilesData batchPatchFields', () => {
             accountId: 'account-1',
           },
         ],
-        { priority: 10 }
+        { priority: 10 },
+        'accounts.batch_priority'
       );
     });
 
@@ -4930,7 +4932,8 @@ describe('useAuthFilesData batchPatchFields', () => {
           accountId: 'account-2',
         },
       ],
-      { priority: 10 }
+      { priority: 10 },
+      { ...requestScope, auditButton: 'accounts.batch_priority' }
     );
     expect(mocks.patchFields).not.toHaveBeenCalled();
     expect(result).toEqual({ success: 2, failed: 0, failedNames: [] });

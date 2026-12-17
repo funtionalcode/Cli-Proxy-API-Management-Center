@@ -1894,6 +1894,8 @@ describe('Server Codex inspection action presentation', () => {
 });
 
 describe('executeCodexInspectionActions', () => {
+  const requestScope = { apiBase: 'http://cpa.test', managementKey: 'test-key' };
+
   it('deletes reauth accounts only after explicit delete mapping', async () => {
     const logs: Array<{
       level: string;
@@ -1947,6 +1949,7 @@ describe('executeCodexInspectionActions', () => {
       previousFiles: [],
       connectionFingerprint: 'scope-test',
       source: 'manual',
+      requestScope,
       onLog: (level, message, detail) => logs.push({ level, message, detail }),
       t: translateEn,
     });
@@ -1964,7 +1967,8 @@ describe('executeCodexInspectionActions', () => {
           accountId: null,
           accountSnapshot: 'reauth@example.com',
         },
-      ]
+      ],
+      { ...requestScope, auditButton: 'monitoring_center.delete' }
     );
     expect(execution.outcomes).toEqual([
       {
@@ -4177,6 +4181,7 @@ describe('executeCodexInspectionActions', () => {
         previousFiles: [],
         connectionFingerprint: `scope-plugin-group-${source}-${action}`,
         source,
+        requestScope,
       });
 
       if (source === 'manual') {
@@ -4191,7 +4196,8 @@ describe('executeCodexInspectionActions', () => {
             accountSnapshot: 'first-plugin@example.com',
           },
           nextDisabled,
-          expect.any(Function)
+          expect.any(Function),
+          { ...requestScope, auditButton: `monitoring_center.${action}` }
         );
         expect(verifiedSourceIdentities).toEqual([
           {
@@ -4237,7 +4243,8 @@ describe('executeCodexInspectionActions', () => {
             accountSnapshot: 'first-plugin@example.com',
           },
           nextDisabled,
-          expect.any(Function)
+          expect.any(Function),
+          { ...requestScope, auditButton: `monitoring_center.${action}` }
         );
         expect(verifiedSourceIdentities).toEqual([
           {

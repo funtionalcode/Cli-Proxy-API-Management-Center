@@ -201,7 +201,7 @@ export function AiProvidersOpenAIEditPage() {
               max_tokens: 5,
             }),
           },
-          { timeout: OPENAI_TEST_TIMEOUT_MS }
+          { timeout: OPENAI_TEST_TIMEOUT_MS, cpampAuditButton: 'ai_providers.test' }
         );
 
         if (result.statusCode < 200 || result.statusCode >= 300) {

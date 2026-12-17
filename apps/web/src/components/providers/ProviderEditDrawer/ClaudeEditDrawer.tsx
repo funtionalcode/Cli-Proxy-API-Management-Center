@@ -566,7 +566,7 @@ export function ClaudeEditDrawer({
             messages: [{ role: 'user', content: 'Hi' }],
           }),
         },
-        { timeout: CLAUDE_TEST_TIMEOUT_MS }
+        { timeout: CLAUDE_TEST_TIMEOUT_MS, cpampAuditButton: 'ai_providers.test' }
       );
       if (result.statusCode < 200 || result.statusCode >= 300)
         throw new Error(getApiCallErrorMessage(result));

@@ -1636,6 +1636,19 @@ it('strips edit markers and legacy aliases when raw config is unavailable', asyn
 });
 
 describe('providersApi optimistic provider mutations', () => {
+  it('keeps the initiating button on the write without adding it to the provider list', async () => {
+    mocks.get.mockResolvedValueOnce({ 'codex-api-key': [{ 'api-key': 'key' }] });
+    mocks.put.mockResolvedValue({});
+    await providersApi.updateCodexConfig(
+      { apiKey: 'key' },
+      { apiKey: 'key', priority: 7 },
+      'priority'
+    );
+    expect(mocks.put).toHaveBeenCalledWith('/codex-api-key', [{ 'api-key': 'key', priority: 7 }], {
+      cpampAuditButton: 'ai_providers.priority',
+    });
+  });
+
   it('appends to the latest Gemini list without dropping concurrent records', async () => {
     mocks.get.mockResolvedValueOnce({
       'gemini-api-key': [{ 'api-key': 'concurrent-key', 'raw-field': 'keep' }],

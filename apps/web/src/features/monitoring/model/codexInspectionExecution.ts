@@ -47,6 +47,11 @@ const PLUGIN_SOURCE_STATUS_CHANGED_REASON =
 const listAuthFiles = (requestScope?: AuthFilesApiRequestScope) =>
   requestScope ? authFilesApi.list(requestScope) : authFilesApi.list();
 
+const inspectionStatusScope = (scope: AuthFilesApiRequestScope, disabled: boolean) => ({
+  ...scope,
+  auditButton: disabled ? 'monitoring_center.disable' : 'monitoring_center.enable',
+});
+
 const setAuthFileStatusWithFallback = (
   target: AuthFileStatusTarget,
   disabled: boolean,
@@ -54,7 +59,12 @@ const setAuthFileStatusWithFallback = (
   requestScope?: AuthFilesApiRequestScope
 ) =>
   requestScope
-    ? authFilesApi.setStatusWithFallback(target, disabled, verifyPluginSourceFallback, requestScope)
+    ? authFilesApi.setStatusWithFallback(
+        target,
+        disabled,
+        verifyPluginSourceFallback,
+        inspectionStatusScope(requestScope, disabled)
+      )
     : verifyPluginSourceFallback
       ? authFilesApi.setStatusWithFallback(target, disabled, verifyPluginSourceFallback)
       : authFilesApi.setStatusWithFallback(target, disabled);
@@ -66,7 +76,12 @@ const setVerifiedSourceFileStatus = (
   requestScope?: AuthFilesApiRequestScope
 ) =>
   requestScope
-    ? authFilesApi.setVerifiedSourceFileStatus(target, disabled, sourceIdentities, requestScope)
+    ? authFilesApi.setVerifiedSourceFileStatus(
+        target,
+        disabled,
+        sourceIdentities,
+        inspectionStatusScope(requestScope, disabled)
+      )
     : authFilesApi.setVerifiedSourceFileStatus(target, disabled, sourceIdentities);
 
 const deleteAuthFileByName = (
@@ -82,7 +97,7 @@ const deleteAuthFileByName = (
         physicalName,
         verifyPluginSourceFallback,
         identityTargets,
-        requestScope
+        { ...requestScope, auditButton: 'monitoring_center.delete' }
       )
     : authFilesApi.deleteFileByName(
         selector,

@@ -15,6 +15,9 @@
 
 .tabBar {
   display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: $spacing-xs;
   margin-bottom: $spacing-md;
   border-bottom: 1px solid var(--border-color);
@@ -33,6 +36,11 @@
   transition:
     color 0.15s ease,
     border-color 0.15s ease;
+
+  @include mobile {
+    padding: 8px;
+    font-size: 13px;
+  }
 
   &:hover {
     color: var(--text-primary);
@@ -405,6 +413,116 @@
   flex-direction: column;
   min-height: 0;
   gap: 12px;
+}
+
+.auditFilters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+
+  :global(.form-group) {
+    min-width: 0;
+    margin: 0;
+  }
+
+  :global(.input) {
+    height: 40px;
+    min-width: 0;
+  }
+
+  @media (min-width: 1560px) {
+    grid-template-columns: minmax(200px, 1fr) 135px 120px 210px 210px auto;
+  }
+
+  @include mobile {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > :first-child,
+    > :nth-child(n + 4) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+.auditTable {
+  overflow-x: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  th {
+    color: var(--text-secondary);
+    background: var(--surface-subtle);
+  }
+
+  code {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+
+  td:last-child,
+  th:last-child {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  :global(.status-badge) {
+    white-space: nowrap;
+    margin: 0;
+    font-size: 12px;
+  }
+
+  @include mobile {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid var(--border-color);
+      padding: 12px 0;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+      overflow-wrap: anywhere;
+    }
+
+    td:nth-child(2) {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+
+    td:nth-child(4) {
+      grid-column: 2;
+      grid-row: 1;
+      text-align: right;
+    }
+
+    td:not(:nth-child(2)) {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+  }
 }
 
 .requestLogPolicy {

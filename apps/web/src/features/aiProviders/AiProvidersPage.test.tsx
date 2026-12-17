@@ -270,7 +270,8 @@ describe('AiProvidersPage cooling policy mutation', () => {
         expect.objectContaining({
           apiKey: 'gemini-key',
           disableCooling: expectedOverride,
-        })
+        }),
+        'cooling_policy'
       );
       expect(renderer.root.findByProps({ 'data-current-policy': true }).children.join('')).toBe(
         nextPolicy
@@ -340,7 +341,8 @@ describe('AiProvidersPage cooling policy mutation', () => {
         expect.objectContaining({
           apiKey: 'vertex-key',
           disableCooling: expectedOverride,
-        })
+        }),
+        'cooling_policy'
       );
       expect(renderer.root.findByProps({ 'data-current-policy': true }).children.join('')).toBe(
         nextPolicy
@@ -402,7 +404,8 @@ describe('AiProvidersPage cooling policy mutation', () => {
 
     expect(mocks.updateMetaConfig).toHaveBeenCalledWith(
       expect.objectContaining({ apiKey: 'meta-key' }),
-      expect.objectContaining({ apiKey: 'meta-key', disableCooling: false })
+      expect.objectContaining({ apiKey: 'meta-key', disableCooling: false }),
+      'cooling_policy'
     );
     expect(renderer.root.findByProps({ 'data-current-policy': true }).children.join('')).toBe(
       'enabled'

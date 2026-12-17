@@ -2,9 +2,8 @@
  * Generic API call helper (proxied via management API).
  */
 
-import type { AxiosRequestConfig } from 'axios';
 import { getAntigravityAppealError } from '@/utils/quota/antigravityAppeal';
-import { apiClient } from './client';
+import { apiClient, type ScopedApiRequestConfig } from './client';
 
 export interface ApiCallRequest {
   authIndex?: string;
@@ -115,7 +114,7 @@ export const getApiCallErrorDetails = (result: ApiCallResult): string => {
 export const apiCallApi = {
   request: async (
     payload: ApiCallRequest,
-    config?: AxiosRequestConfig
+    config?: ScopedApiRequestConfig
   ): Promise<ApiCallResult> => {
     const { proxyUrl, ...requestPayload } = payload;
     const trimmedProxyUrl = proxyUrl?.trim();

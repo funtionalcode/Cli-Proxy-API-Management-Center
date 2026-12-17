@@ -29,6 +29,30 @@ beforeEach(() => {
 });
 
 describe('logs API', () => {
+  it('queries audit events on the selected CPA and distinguishes missing support from failure', async () => {
+    const scope = { apiBase: 'https://private-cpa.test', managementKey: 'fixture-key' };
+    const query = {
+      page: 2, pageSize: 20, q: '  /credentials ', method: 'PATCH', result: 'failure',
+      from: 1700000000, to: 1700000300,
+    };
+    const data = { items: [], page: 1, pageSize: 20, total: 0, totalPages: 0 };
+    mocks.get.mockResolvedValueOnce(data);
+    await expect(logsApi.fetchAuditLogs(scope, query)).resolves.toEqual(data);
+    expect(mocks.get).toHaveBeenCalledWith('/observability/logs/audit', expect.objectContaining({
+      baseURL: 'https://private-cpa.test/v8/management',
+      cpampScopedRequest: true,
+      headers: { Authorization: 'Bearer fixture-key' },
+      params: {
+        page: 2, page_size: 20, q: '/credentials', method: 'PATCH', result: 'failure',
+        from: 1700000000, to: 1700000300,
+      },
+    }));
+    mocks.get.mockRejectedValueOnce({ status: 404 });
+    await expect(logsApi.fetchAuditLogs(scope, query)).resolves.toBeNull();
+    mocks.get.mockRejectedValueOnce({ status: 500 });
+    await expect(logsApi.fetchAuditLogs(scope, query)).rejects.toMatchObject({ status: 500 });
+  });
+
   it('reads and atomically updates request log policy through the scoped v8 config path', async () => {
     const scope = { apiBase: 'https://private-cpa.test', managementKey: 'fixture-key' };
     const expectedScope = {
