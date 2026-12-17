@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TFunction } from 'i18next';
 import type { XaiBillingSummary, XaiSubscriptionInfo } from '@/types';
 import { fetchXaiQuota } from '@/utils/quota';
@@ -56,10 +56,19 @@ const refresh = (isCurrent = () => true) =>
 
 describe('background xAI quota subscription enrichment', () => {
   beforeEach(() => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+      clear: () => storage.clear(),
+    });
     useQuotaStore.getState().clearQuotaCache();
     vi.mocked(fetchXaiQuota).mockReset().mockResolvedValue(billing());
     vi.mocked(fetchXaiSubscription).mockReset();
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('publishes quota before optional metadata and preserves its original observation time', async () => {
     const pending = deferred<XaiSubscriptionInfo>();

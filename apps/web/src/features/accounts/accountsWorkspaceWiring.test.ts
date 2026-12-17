@@ -64,7 +64,9 @@ describe('accounts workspace wiring', () => {
 
   it('keeps local batch weight editing on the unified Accounts workspace', () => {
     expect(accountsPageSource).toContain("setBatchWeightOpen(true)");
-    expect(accountsPageSource).toContain("await batchPatchFields(patchTargets, { weight });");
+    expect(accountsPageSource).toContain(
+      "await batchPatchFields(patchTargets, { weight }, 'accounts.batch_weight');"
+    );
     expect(accountsPageSource).toContain("t('auth_files.weight_display')");
   });
 

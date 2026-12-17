@@ -123,8 +123,14 @@ vi.mock('@/services/api', () => ({
   },
 }));
 vi.mock('@/services/api/apiKeys', () => ({ apiKeysApi: { list: mocks.keys } }));
-vi.mock('@/services/api/logs', () => ({
-  logsApi: { fetchLogs: mocks.logs, fetchErrorLogs: mocks.errorLogs, clearLogs: mocks.clearLogs },
+vi.mock('@/services/api/logs', async (original) => ({
+  ...(await original<typeof import('@/services/api/logs')>()),
+  logsApi: {
+    fetchLogs: mocks.logs,
+    fetchErrorLogs: mocks.errorLogs,
+    clearLogs: mocks.clearLogs,
+    getNewAPIRequestLogPolicy: vi.fn().mockResolvedValue({ 'request-log': true }),
+  },
 }));
 vi.mock('@/services/api/usageService', () => ({
   usageServiceApi: {
