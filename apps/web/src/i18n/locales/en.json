@@ -4137,7 +4137,10 @@
       "title": "Audit log",
       "description": "Shows the last 10,000 CPA management actions, sensitive downloads and access denials. The source IP may belong to a proxy.",
       "search": "Search",
-      "placeholder": "Source IP, button or API path",
+      "placeholder": "Credential filename, auth index, source IP, button or API path",
+      "credential": "Credential: {{name}}",
+      "credential_count_one": "{{count}} credential affected",
+      "credential_count_other": "{{count}} credentials affected",
       "button": "Button",
       "api": "API call",
       "buttons": {

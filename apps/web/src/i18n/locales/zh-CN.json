@@ -4132,7 +4132,9 @@
       "title": "审计日志",
       "description": "记录 CPA 管理操作、敏感下载和鉴权失败，保留最近 10,000 条。来源 IP 可能是代理地址。",
       "search": "关键词",
-      "placeholder": "来源 IP、按钮或接口路径",
+      "placeholder": "凭证文件名、认证索引、来源 IP、按钮或接口路径",
+      "credential": "凭证：{{name}}",
+      "credential_count": "涉及 {{count}} 个凭证",
       "button": "功能按钮",
       "api": "API 调用",
       "buttons": {

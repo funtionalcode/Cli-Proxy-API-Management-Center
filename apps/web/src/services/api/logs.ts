@@ -17,6 +17,9 @@ export interface AuditLogItem {
   timestamp: number;
   action: string;
   button?: string;
+  authFile?: string;
+  authIndex?: string;
+  authCount?: number;
   method: string;
   route: string;
   clientIp: string;

@@ -4131,7 +4131,9 @@
       "title": "稽核記錄",
       "description": "記錄 CPA 管理操作、敏感下載及驗證失敗，保留最近 10,000 筆。來源 IP 可能是代理位址。",
       "search": "關鍵字",
-      "placeholder": "來源 IP、按鈕或 API 路徑",
+      "placeholder": "憑證檔名、驗證索引、來源 IP、按鈕或 API 路徑",
+      "credential": "憑證：{{name}}",
+      "credential_count": "涉及 {{count}} 個憑證",
       "button": "功能按鈕",
       "api": "API 呼叫",
       "buttons": {

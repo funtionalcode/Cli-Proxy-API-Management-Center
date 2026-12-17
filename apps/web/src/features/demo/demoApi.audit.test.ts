@@ -9,7 +9,11 @@ it('filters demo audit events before pagination and includes both time boundarie
     handleDemoApiRequest('get', path, undefined, { params });
 
   await expect(get({ q: 'disable' })).resolves.toMatchObject({
-    items: [{ button: 'accounts.disable' }],
+    items: [{ button: 'accounts.disable', authFile: 'codex-fallback-02.json' }],
+    total: 1,
+  });
+  await expect(get({ q: 'FALLBACK-02.JSON', method: 'PATCH' })).resolves.toMatchObject({
+    items: [{ authIndex: 'codex-fallback-02' }],
     total: 1,
   });
   await expect(get({ result: 'failure', page: 2, page_size: 1 })).resolves.toMatchObject({

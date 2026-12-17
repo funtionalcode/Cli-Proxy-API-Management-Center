@@ -7385,6 +7385,8 @@ export const getDemoAuditLogsResponse = (params: URLSearchParams) => {
       timestamp: epoch - 80,
       action: 'credential',
       button: 'accounts.disable',
+      authFile: 'codex-fallback-02.json',
+      authIndex: 'codex-fallback-02',
       method: 'PATCH',
       route: '/v0/management/auth-files/status',
       clientIp: '192.0.2.12',
@@ -7430,8 +7432,8 @@ export const getDemoAuditLogsResponse = (params: URLSearchParams) => {
     if (result && result !== (success ? 'success' : 'failure')) return false;
     return (
       !query ||
-      [item.action, item.button ?? '', item.route, item.clientIp].some((field) =>
-        field.toLowerCase().includes(query)
+      [item.action, item.button, item.authFile, item.authIndex, item.route, item.clientIp].some(
+        (field) => field?.toLowerCase().includes(query)
       )
     );
   });

@@ -8,7 +8,12 @@ import { Select } from '@/components/ui/Select';
 import { IconRefreshCw } from '@/components/ui/icons';
 import { PaginationControls } from '@/features/monitoring/components/MonitoringShared';
 import { useHeaderRefresh } from '@/hooks/useHeaderRefresh';
-import { logsApi, type AuditLogsQuery, type AuditLogsResponse } from '@/services/api/logs';
+import {
+  logsApi,
+  type AuditLogItem,
+  type AuditLogsQuery,
+  type AuditLogsResponse,
+} from '@/services/api/logs';
 import { useAuthStore } from '@/stores';
 import { formatUnixTimestamp } from '@/utils/format';
 import {
@@ -18,6 +23,41 @@ import {
 import styles from './LogsPage.module.scss';
 
 const emptyFilters = { q: '', method: '', result: '', from: '', to: '' };
+
+const secretPattern =
+  /sk-|sess-|ghp_|github_pat_|AIza|hf_|pk_|rk_|eyJ|bearer|token|secret|api[-_ ]?key|[a-z0-9]{40,}/i;
+
+function CredentialTarget({ item }: { item: AuditLogItem }) {
+  const { t } = useTranslation();
+  if (
+    item.action !== 'credential' ||
+    item.method !== 'PATCH' ||
+    (item.route !== '/v0/management/auth-files/status' &&
+      item.route !== '/v8/management/credentials/status')
+  )
+    return null;
+
+  const { authFile, authIndex, authCount } = item;
+  const parts = [];
+  if (
+    typeof authFile === 'string' &&
+    authFile.length <= 255 &&
+    /^[\p{L}\p{N}_@+.-][\p{L}\p{N}_@+.() -]*\.json$/iu.test(authFile) &&
+    !secretPattern.test(authFile)
+  ) {
+    parts.push(t('logs.audit.credential', { name: authFile }));
+  }
+  if (typeof authCount === 'number' && Number.isSafeInteger(authCount) && authCount > 0) {
+    parts.push(t('logs.audit.credential_count', { count: authCount }));
+  } else if (
+    typeof authIndex === 'string' &&
+    /^[a-z0-9_-]{1,32}$/i.test(authIndex) &&
+    !secretPattern.test(authIndex)
+  ) {
+    parts.push(`${t('monitoring.auth_index')}: ${authIndex}`);
+  }
+  return parts.length ? <div className={styles.auditTarget}>{parts.join(' · ')}</div> : null;
+}
 
 export function AuditLogs() {
   const { t } = useTranslation();
@@ -195,6 +235,7 @@ export function AuditLogs() {
                               ? `${sectionName} → ${buttons[control]}`
                               : `${t('logs.audit.api')} · ${t(`logs.audit.actions.${item.action}`, { defaultValue: item.action })}`}
                           </strong>
+                          <CredentialTarget item={item} />
                           <code>
                             {item.method} {item.route}
                           </code>
